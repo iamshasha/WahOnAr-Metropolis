@@ -21,6 +21,8 @@ The Wah On Ar build of Metropolis, from the version this server started on. Size
 
 ### Changed
 
+- **The licence notice names the modification and keeps every original credit.** It now reads the upstream copyright of Arrokoth233 and Radekemia, then a line saying the work was modified by AimedOrpheus177 for Wah On Ar. The notice is added to the original rather than put in its place, which is what MIT asks for; the mod's own author list — Arrokoth233, Radekemia, HQIDK, ShirahaneExpress, Yomi_307, AimedOrpheus — is unchanged.
+
 - **Block faces cull against their neighbours.** Not one model in the mod carried a `cullface` marker outside the platform pieces, so nothing the mod places could ever have a face dropped: a wall of station blocks drew every buried inner face. 409 faces across 45 models are now marked, each one verified to sit flush on the boundary it names. On top of that the platform, ceiling and awning blocks drop the faces an identical neighbour covers — they are all `noOcclusion`, which stops the game culling anything against them on its own. The coverage test is the same one the game runs for solid blocks, so a face is only dropped when nothing of it could have been seen, and the answer is worked out once per block state.
 - **Two client mixins became none.** The inventory button and the `0` key no longer patch the inventory screen; the only mixin left on that side reads where a container window was placed. Less to collide with another mod that touches the same screens.
 - **The self check went from 73 assertions to 90.** The seventeen new ones hold the area geometry: a zero size is one block wide, corners normalise whichever way round they are given, a negative size runs back from the origin, a box never matches outside its own dimension, an area survives a save, an area naming no region is dropped rather than tagging everyone, and the two buffer regions still produce `INHSR` and `INBFR`.
@@ -28,7 +30,7 @@ The Wah On Ar build of Metropolis, from the version this server started on. Size
 
 Before this build goes live, take the tagging chain out of the world. Nothing breaks if both run — the mod removes every other region tag whenever it grants one — but the chain would keep writing its own `INAREA` markers for no reason, and two things setting the same tags is the situation this release exists to end.
 
-`Metropolis_20.2.0.jar` · 772,987 B · `sha256 51149274b3613556f673c158c1a3650450fa2e47d1b881b51a29012e1b7aa44f`
+`Metropolis_20.2.0.jar` · 773,078 B · `sha256 293f7f4f22b39d6cad87e9ad2629bee200430cf3be6082a74b4a675b0bafa64b`
 
 ## 20.1.1
 
