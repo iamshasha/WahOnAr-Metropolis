@@ -1,0 +1,21 @@
+{
+    "required": true,
+    "minVersion": "0.8",
+    "package": "team.dovecotmc.metropolis.mixins",
+    "compatibilityLevel": "JAVA_17",
+    "mixins": [
+        "MixinCommands",
+        "MixinTrain",
+        "MixinTrainAccessor",
+        "MixinTrainServer"
+    ],
+    "server": [
+    ],
+    "client": [
+        "MixinBlockOutlineRender",
+        "MixinContainerScreenAccessor"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}
