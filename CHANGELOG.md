@@ -2,6 +2,37 @@
 
 The Wah On Ar build of Metropolis, from the version this server started on. Sizes and checksums are the files `map.json` actually serves.
 
+## 20.2.1
+
+### Fixed
+
+- **The cloud window's controls drew on top of the hotbar, and its rename box hung off the bottom of
+  the screen.** Reported as [#1](https://github.com/iamshasha/WahOnAr-Metropolis/issues/1). 20.2.0 put
+  a tab strip 17 pixels above the panel and two rows of controls 43 pixels below it, around a panel
+  222 pixels tall. That is 282 pixels of interface height, and the game only ever guarantees 240. The
+  layout had a fallback for not fitting — pin the rows to the bottom edge — and all that did was move
+  the overlap somewhere worse, straight over the player's own hotbar slots, with the rename box past
+  the edge of the screen entirely. Nothing sits below the panel any more. Sort and a new Manage button
+  live in the panel's own title row, and everything else moved behind Manage. The window is 239 pixels
+  now, inside the guarantee, so there is no short screen left for it to fall off.
+- **The share button no longer floats beside the window.** It sat 2 pixels to the right of the panel,
+  which on a screen with an item list mod open put it underneath that list. It is part of the Manage
+  panel now.
+
+### Changed
+
+- **Manage holds what used to be spread around the window.** Renaming and deleting the open tab,
+  sort, sort all, the auto-sort toggle, and both share lists, in three columns over the window rather
+  than a screen of its own — so opening it still never closes the container. Sharing still applies
+  locally first and reconciles with the server's reply.
+- **The layout rule is a function with a test behind it, not arithmetic inlined in a screen.** The
+  self check now runs it at every interface height from 240 to 2000 and holds that the tab strip
+  stays on screen and the panel bottom never leaves it. That is what takes the assertion count from
+  90 to 3613: it is one loop, not new ground covered, and it is there because this exact bug shipped
+  once already.
+
+`Metropolis_20.2.1.jar` · 773,712 B · `sha256 3b54d7d9945d159b973932d8d6de1c4c5e1c63a37752bf7713749e9fa9e14801`
+
 ## 20.2.0
 
 ### Added

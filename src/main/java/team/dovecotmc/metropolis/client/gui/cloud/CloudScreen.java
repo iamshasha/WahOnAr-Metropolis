@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -22,15 +23,16 @@ import java.util.List;
 /**
  * The cloud storage window.
  *
- * <p>Borrows the vanilla six row chest background rather than shipping a texture, and puts the tab
- * strip and the sorting controls around it. Those extras sit outside the panel, so the panel is not
- * centred on its own: it is placed so the strip above and the controls below stay on screen, and on
- * a screen too short to hold all three the controls are pinned to the bottom edge rather than
- * pushed past it.
+ * <p>Borrows the vanilla six row chest background rather than shipping a texture. Everything the
+ * window owns lives inside that panel or in the tab strip directly above it, so the whole thing is
+ * 239 pixels tall — inside the 240 the game guarantees an interface always has.
  *
- * <p>Sharing is a panel drawn over this window instead of a screen of its own, so opening it never
- * closes the container. Its edits apply locally first and the server's answer replaces them, which
- * is what makes a share look instant.
+ * <p>An earlier build put two rows of controls underneath the panel instead. That needed 282 pixels
+ * and there was no way to get it: below that the rows were pinned to the bottom edge and drew on top
+ * of the hotbar, with the rename box hanging off the screen. The controls that did not fit are now
+ * behind the Manage button, in a panel drawn over this window rather than a screen of its own, so
+ * opening it never closes the container. Its edits apply locally first and the server's answer
+ * replaces them, which is what makes a share look instant.
  *
  * @author AimedOrpheus
  * @project Metropolis
@@ -44,23 +46,23 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
     /** The tab strip's own height plus its gap, reserved above the panel. */
     private static final int TOP_EXTRA = TAB_HEIGHT + 1;
     private static final int COLOUR_DIM = 0x9AA1AD;
+    private static final int COLOUR_HEADING = 0xE0E0E0;
 
-    private static final int PANEL_WIDTH = 256;
+    /** The manage panel: three columns of 92 with 4 pixel gutters inside an 8 pixel margin. */
+    private static final int PANEL_WIDTH = 300;
     private static final int PANEL_HEIGHT = 176;
-    private static final int SHARE_ROWS = 5;
+    private static final int COLUMN_WIDTH = 92;
+    private static final int MANAGE_ROWS = 5;
 
+    private boolean manageOpen;
     private EditBox renameBox;
-
-    private boolean shareOpen;
     private EditBox shareNameBox;
     /** Added as children only, so they can be drawn on top of the slots rather than under them. */
-    private final List<AbstractWidget> shareWidgets = new ArrayList<>();
+    private final List<AbstractWidget> manageWidgets = new ArrayList<>();
     private List<String> shares = new ArrayList<>();
     private List<String> sharedToMe = new ArrayList<>();
     private int sharePage;
     private int inboxPage;
-
-    private int controlY;
 
     public CloudScreen(CloudMenu menu, Inventory inventory, Component title) {
         super(menu, inventory, title);
@@ -72,18 +74,13 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
     @Override
     protected void init() {
         super.init();
-        shareWidgets.clear();
+        manageWidgets.clear();
 
-        // The strip above and the control rows below have to fit too, so the panel is not simply centred.
-        int rows = menu.ownStorage ? 2 : 1;
-        int below = rows * 20 + 3;
-        int total = TOP_EXTRA + imageHeight + below;
-        topPos = Math.max(TOP_EXTRA, Math.min((height - total) / 2 + TOP_EXTRA, height - imageHeight - below));
-        // On a screen too short for all of it, the controls stay on the bottom edge and overlap the panel.
-        controlY = Math.min(topPos + imageHeight + 3, height - below + 3);
+        // The tab strip sits above the panel, so that much room is reserved before centring.
+        topPos = topPosFor(height, imageHeight);
 
-        if (shareOpen) {
-            initSharePanel();
+        if (manageOpen) {
+            initManagePanel();
             return;
         }
 
@@ -104,51 +101,34 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
                     .build());
         }
 
-        // Beside the panel, because the rows below it are already full.
-        addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.share"),
-                        button -> toggleShare(true))
-                .bounds(leftPos + imageWidth + 2, topPos, 22, 20)
-                .build());
-
+        // Inside the panel's own title row, right aligned: the only two controls kept to hand.
         addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.sort"),
                         button -> send("sort", menu.tabIndex, ""))
-                .bounds(leftPos, controlY, 40, 18)
+                .bounds(leftPos + 96, topPos + 1, 36, 16)
+                .tooltip(Tooltip.create(MALocalizationUtil.translatableText("gui.metropolis.cloud.sort")))
                 .build());
 
-        addRenderableWidget(Button.builder(MALocalizationUtil.translatableText(menu.autoSort
-                                ? "gui.metropolis.cloud.auto_sort_on" : "gui.metropolis.cloud.auto_sort_off"),
-                        button -> send("auto_sort", menu.tabIndex, ""))
-                .bounds(leftPos + 42, controlY, 74, 18)
+        addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.manage"),
+                        button -> toggleManage(true))
+                .bounds(leftPos + 134, topPos + 1, 36, 16)
+                .tooltip(Tooltip.create(MALocalizationUtil.translatableText("gui.metropolis.cloud.manage_hover")))
                 .build());
-
-        addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.sort_all"),
-                        button -> send("sort_all", menu.tabIndex, ""))
-                .bounds(leftPos + 118, controlY, 58, 18)
-                .build());
-
-        // Only the owner may rename or delete their own pages.
-        if (menu.ownStorage) {
-            renameBox = new EditBox(this.font, leftPos, controlY + 20, 100, 16,
-                    MALocalizationUtil.translatableText("gui.metropolis.cloud.rename"));
-            renameBox.setMaxLength(24);
-            if (!menu.tabNames.isEmpty()) {
-                renameBox.setValue(menu.tabNames.get(Math.min(menu.tabIndex, menu.tabNames.size() - 1)));
-            }
-            addRenderableWidget(renameBox);
-
-            addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.rename"),
-                            button -> send("rename_tab", menu.tabIndex, renameBox.getValue()))
-                    .bounds(leftPos + 102, controlY + 19, 40, 18)
-                    .build());
-
-            addRenderableWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.remove_tab"),
-                            button -> send("remove_tab", menu.tabIndex, ""))
-                    .bounds(leftPos + 144, controlY + 19, 32, 18)
-                    .build());
-        }
     }
 
-    // region Share panel
+    /**
+     * Where the panel's top edge goes, given the interface height.
+     *
+     * <p>Pulled out as its own function because the previous layout got this wrong and shipped: it
+     * reserved 43 pixels of controls below the panel as well, could not have them, and drew them over
+     * the hotbar. Everything now sits inside the panel or in the strip above it, and this holds the
+     * one rule that is left — the strip stays on screen and the panel bottom does not leave it.
+     */
+    public static int topPosFor(int height, int imageHeight) {
+        int total = TOP_EXTRA + imageHeight;
+        return Math.max(TOP_EXTRA, Math.min((height - total) / 2 + TOP_EXTRA, height - imageHeight));
+    }
+
+    // region Manage panel
 
     private int panelX() {
         return (width - PANEL_WIDTH) / 2;
@@ -158,89 +138,129 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
         return Math.max(0, (height - PANEL_HEIGHT) / 2);
     }
 
-    private void toggleShare(boolean open) {
-        shareOpen = open;
+    private void toggleManage(boolean open) {
+        manageOpen = open;
         sharePage = 0;
         inboxPage = 0;
         rebuildWidgets();
     }
 
-    private void initSharePanel() {
+    private void initManagePanel() {
         int px = panelX();
         int py = panelY();
-        int left = px + 8;
-        int right = px + PANEL_WIDTH / 2 + 4;
-        int columnWidth = PANEL_WIDTH / 2 - 12;
+        int col1 = px + 8;
+        int col2 = col1 + COLUMN_WIDTH + 4;
+        int col3 = col2 + COLUMN_WIDTH + 4;
 
         sharePage = clampPage(sharePage, shares.size());
         inboxPage = clampPage(inboxPage, sharedToMe.size());
 
-        for (int row = 0; row < SHARE_ROWS; row++) {
-            int y = py + 36 + row * 16;
+        // Column one: this tab, then sorting.
+        if (menu.ownStorage) {
+            renameBox = new EditBox(this.font, col1, py + 34, COLUMN_WIDTH - 42, 16,
+                    MALocalizationUtil.translatableText("gui.metropolis.cloud.rename"));
+            renameBox.setMaxLength(24);
+            if (!menu.tabNames.isEmpty()) {
+                renameBox.setValue(menu.tabNames.get(Math.min(menu.tabIndex, menu.tabNames.size() - 1)));
+            }
+            addManageWidget(renameBox);
 
-            int shareIndex = sharePage * SHARE_ROWS + row;
+            addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.rename"),
+                            button -> send("rename_tab", menu.tabIndex, renameBox.getValue()))
+                    .bounds(col1 + COLUMN_WIDTH - 40, py + 34, 40, 16)
+                    .build());
+
+            addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.remove_tab"),
+                            button -> send("remove_tab", menu.tabIndex, ""))
+                    .bounds(col1, py + 52, COLUMN_WIDTH, 16)
+                    .build());
+        }
+
+        addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.sort"),
+                        button -> send("sort", menu.tabIndex, ""))
+                .bounds(col1, py + 84, COLUMN_WIDTH, 16)
+                .build());
+
+        addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.sort_all"),
+                        button -> send("sort_all", menu.tabIndex, ""))
+                .bounds(col1, py + 102, COLUMN_WIDTH, 16)
+                .build());
+
+        addManageWidget(Button.builder(MALocalizationUtil.translatableText(menu.autoSort
+                                ? "gui.metropolis.cloud.auto_sort_on" : "gui.metropolis.cloud.auto_sort_off"),
+                        button -> send("auto_sort", menu.tabIndex, ""))
+                .bounds(col1, py + 120, COLUMN_WIDTH, 16)
+                .build());
+
+        // Columns two and three: who you share with, and who shares with you.
+        for (int row = 0; row < MANAGE_ROWS; row++) {
+            int y = py + 34 + row * 16;
+
+            int shareIndex = sharePage * MANAGE_ROWS + row;
             if (shareIndex < shares.size()) {
                 String name = shares.get(shareIndex);
-                addShareWidget(Button.builder(Component.literal("✖"), button -> unshare(name))
-                        .bounds(left + columnWidth - 14, y, 14, 14)
+                addManageWidget(Button.builder(Component.literal("x"), button -> unshare(name))
+                        .bounds(col2 + COLUMN_WIDTH - 14, y, 14, 14)
+                        .tooltip(Tooltip.create(MALocalizationUtil.translatableText(
+                                "gui.metropolis.cloud.unshare_hover", name)))
                         .build());
             }
 
-            int inboxIndex = inboxPage * SHARE_ROWS + row;
+            int inboxIndex = inboxPage * MANAGE_ROWS + row;
             if (inboxIndex < sharedToMe.size()) {
                 String name = sharedToMe.get(inboxIndex);
-                addShareWidget(Button.builder(Component.literal(name), button -> send("open_owner", menu.tabIndex, name))
-                        .bounds(right, y, columnWidth, 14)
+                addManageWidget(Button.builder(Component.literal(name),
+                                button -> send("open_owner", menu.tabIndex, name))
+                        .bounds(col3, y, COLUMN_WIDTH, 14)
                         .build());
             }
         }
 
-        addPager(left, py + 118, columnWidth, shares.size(), sharePage, page -> sharePage = page);
-        addPager(right, py + 118, columnWidth, sharedToMe.size(), inboxPage, page -> inboxPage = page);
+        addPager(col2, py + 116, shares.size(), sharePage, page -> sharePage = page);
+        addPager(col3, py + 116, sharedToMe.size(), inboxPage, page -> inboxPage = page);
 
-        shareNameBox = new EditBox(this.font, left, py + 140, columnWidth - 40, 16,
+        shareNameBox = new EditBox(this.font, col2, py + 134, COLUMN_WIDTH - 40, 16,
                 MALocalizationUtil.translatableText("gui.metropolis.cloud.share_name"));
         shareNameBox.setMaxLength(16);
-        // The panel's only text input, so it keeps focus: typing then never lands on a button.
-        shareNameBox.setCanLoseFocus(false);
+        // Focused on open so the common case is type-and-enter. It can lose focus like any box,
+        // which it has to: the rename box beside it needs to be able to take it.
         shareNameBox.setFocused(true);
-        addShareWidget(shareNameBox);
+        addManageWidget(shareNameBox);
 
-        addShareWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.share_add"),
+        addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.share_add"),
                         button -> shareTyped())
-                .bounds(left + columnWidth - 38, py + 140, 38, 16)
+                .bounds(col2 + COLUMN_WIDTH - 38, py + 134, 38, 16)
                 .build());
 
-        addShareWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.share_close"),
-                        button -> toggleShare(false))
-                .bounds(right + columnWidth - 60, py + 140, 60, 16)
+        addManageWidget(Button.builder(MALocalizationUtil.translatableText("gui.metropolis.cloud.share_close"),
+                        button -> toggleManage(false))
+                .bounds(px + (PANEL_WIDTH - 60) / 2, py + PANEL_HEIGHT - 22, 60, 16)
                 .build());
-
     }
 
-    private void addPager(int x, int y, int columnWidth, int size, int page, java.util.function.IntConsumer setter) {
-        if (size <= SHARE_ROWS) {
+    private void addPager(int x, int y, int size, int page, java.util.function.IntConsumer setter) {
+        if (size <= MANAGE_ROWS) {
             return;
         }
-        addShareWidget(Button.builder(Component.literal("<"), button -> {
+        addManageWidget(Button.builder(Component.literal("<"), button -> {
             setter.accept(Math.max(0, page - 1));
             rebuildWidgets();
         }).bounds(x, y, 16, 14).build());
-        addShareWidget(Button.builder(Component.literal(">"), button -> {
+        addManageWidget(Button.builder(Component.literal(">"), button -> {
             setter.accept(Math.min(clampPage(Integer.MAX_VALUE, size), page + 1));
             rebuildWidgets();
-        }).bounds(x + columnWidth - 16, y, 16, 14).build());
+        }).bounds(x + COLUMN_WIDTH - 16, y, 16, 14).build());
     }
 
     private static int clampPage(int page, int size) {
-        int last = Math.max(0, (size - 1) / SHARE_ROWS);
+        int last = Math.max(0, (size - 1) / MANAGE_ROWS);
         return Math.max(0, Math.min(page, last));
     }
 
     /** Kept out of the renderable list so the panel can draw it above the item slots. */
-    private void addShareWidget(AbstractWidget widget) {
+    private void addManageWidget(AbstractWidget widget) {
         addWidget(widget);
-        shareWidgets.add(widget);
+        manageWidgets.add(widget);
     }
 
     private void shareTyped() {
@@ -263,33 +283,40 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
         send("unshare", menu.tabIndex, name);
     }
 
-    private void renderSharePanel(PoseStack poseStack, int mouseX, int mouseY, float delta) {
+    private void renderManagePanel(PoseStack poseStack, int mouseX, int mouseY, float delta) {
         int px = panelX();
         int py = panelY();
-        int left = px + 8;
-        int right = px + PANEL_WIDTH / 2 + 4;
-        int columnWidth = PANEL_WIDTH / 2 - 12;
+        int col1 = px + 8;
+        int col2 = col1 + COLUMN_WIDTH + 4;
+        int col3 = col2 + COLUMN_WIDTH + 4;
 
         fill(poseStack, px, py, px + PANEL_WIDTH, py + PANEL_HEIGHT, 0xF0100010);
         fill(poseStack, px + 1, py + 1, px + PANEL_WIDTH - 1, py + 2, 0x505000FF);
         fill(poseStack, px + 1, py + PANEL_HEIGHT - 2, px + PANEL_WIDTH - 1, py + PANEL_HEIGHT - 1, 0x505000FF);
 
-        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.share_title"),
-                left, py + 10, 0xFFFFFF);
-        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.share_mine", shares.size()),
-                left, py + 24, COLOUR_DIM);
-        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.share_theirs", sharedToMe.size()),
-                right, py + 24, COLOUR_DIM);
+        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.manage_title"),
+                col1, py + 10, 0xFFFFFF);
 
-        for (int row = 0; row < SHARE_ROWS; row++) {
-            int index = sharePage * SHARE_ROWS + row;
+        if (menu.ownStorage) {
+            this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.this_tab"),
+                    col1, py + 24, COLOUR_HEADING);
+        }
+        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.sorting"),
+                col1, py + 74, COLOUR_HEADING);
+        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.share_mine", shares.size()),
+                col2, py + 24, COLOUR_HEADING);
+        this.font.draw(poseStack, MALocalizationUtil.translatableText("gui.metropolis.cloud.share_theirs", sharedToMe.size()),
+                col3, py + 24, COLOUR_HEADING);
+
+        for (int row = 0; row < MANAGE_ROWS; row++) {
+            int index = sharePage * MANAGE_ROWS + row;
             if (index < shares.size()) {
-                this.font.draw(poseStack, this.font.plainSubstrByWidth(shares.get(index), columnWidth - 18),
-                        left + 2, py + 39 + row * 16, 0xFFFFFF);
+                this.font.draw(poseStack, this.font.plainSubstrByWidth(shares.get(index), COLUMN_WIDTH - 18),
+                        col2 + 2, py + 37 + row * 16, 0xFFFFFF);
             }
         }
 
-        for (AbstractWidget widget : shareWidgets) {
+        for (AbstractWidget widget : manageWidgets) {
             widget.render(poseStack, mouseX, mouseY, delta);
         }
     }
@@ -346,9 +373,9 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
     public void render(PoseStack poseStack, int mouseX, int mouseY, float delta) {
         renderBackground(poseStack);
         super.render(poseStack, mouseX, mouseY, delta);
-        if (shareOpen) {
+        if (manageOpen) {
             // Drawn last, because the slots are drawn after the widgets are.
-            renderSharePanel(poseStack, mouseX, mouseY, delta);
+            renderManagePanel(poseStack, mouseX, mouseY, delta);
         } else {
             renderTooltip(poseStack, mouseX, mouseY);
         }
@@ -356,10 +383,9 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        if (shareOpen) {
-            // The panel covers the slots, so a click on it must never reach one.
-            // No setFocused here: a handler may have rebuilt the widgets already, and the name box
-            // holds its own focus regardless.
+        if (manageOpen) {
+            // The panel covers the slots, so a click on it must never reach one. No setFocused
+            // either: a handler may have rebuilt the widgets, and the boxes hold their own focus.
             for (var child : List.copyOf(this.children())) {
                 if (child.mouseClicked(mouseX, mouseY, button)) {
                     return true;
@@ -372,13 +398,22 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        if (shareOpen) {
+        if (manageOpen) {
             if (keyCode == 256) {
-                toggleShare(false);
+                toggleManage(false);
                 return true;
             }
+            // Enter commits whichever box the player is actually in.
             if (keyCode == 257 || keyCode == 335) {
-                shareTyped();
+                if (renameBox != null && renameBox.isFocused()) {
+                    send("rename_tab", menu.tabIndex, renameBox.getValue());
+                } else {
+                    shareTyped();
+                }
+                return true;
+            }
+            if (renameBox != null && renameBox.isFocused()
+                    && renameBox.keyPressed(keyCode, scanCode, modifiers)) {
                 return true;
             }
             if (shareNameBox != null && shareNameBox.keyPressed(keyCode, scanCode, modifiers)) {
@@ -386,17 +421,18 @@ public class CloudScreen extends AbstractContainerScreen<CloudMenu> {
             }
             return super.keyPressed(keyCode, scanCode, modifiers);
         }
-        // The rename box must swallow typing, including the inventory key.
-        if (renameBox != null && renameBox.isFocused() && keyCode != 256) {
-            return renameBox.keyPressed(keyCode, scanCode, modifiers) || super.keyPressed(keyCode, scanCode, modifiers);
-        }
         return super.keyPressed(keyCode, scanCode, modifiers);
     }
 
     @Override
     public boolean charTyped(char codePoint, int modifiers) {
-        if (shareOpen && shareNameBox != null) {
-            return shareNameBox.charTyped(codePoint, modifiers);
+        if (manageOpen) {
+            if (renameBox != null && renameBox.isFocused()) {
+                return renameBox.charTyped(codePoint, modifiers);
+            }
+            if (shareNameBox != null) {
+                return shareNameBox.charTyped(codePoint, modifiers);
+            }
         }
         return super.charTyped(codePoint, modifiers);
     }

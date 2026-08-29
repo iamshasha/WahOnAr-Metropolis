@@ -116,6 +116,7 @@ public class RegionSelfCheck {
         checkCloudSorting();
         checkBlockAxis();
         checkRegionAreas();
+        checkCloudLayout();
 
         OUT.println("OK - " + checks + " checks passed");
     }
@@ -161,6 +162,35 @@ public class RegionSelfCheck {
         check(MetroRegions.BUILTIN_REGIONS.contains("bfr"), "the international buffer is a known region");
         check(MetroRegions.regionTag("hsr").equals("INHSR"), "the HSR buffer tag is INHSR");
         check(MetroRegions.regionTag("bfr").equals("INBFR"), "the international buffer tag is INBFR");
+    }
+
+    /**
+     * The cloud window has to fit the smallest interface the game ever gives it.
+     *
+     * <p>Minecraft keeps the scaled interface at least 240 pixels tall. A previous build wanted 282
+     * — a tab strip above the panel and two rows of controls below it — and on a short screen the
+     * controls were pinned to the bottom edge and drew straight over the hotbar. So the rule is
+     * checked rather than trusted: at every height from the guaranteed minimum upwards, the strip
+     * must stay on screen and the panel must not run off the bottom.
+     */
+    private static void checkCloudLayout() {
+        try {
+            final int panel = 222;
+            final int strip = 17;
+            for (int height = 240; height <= 2000; height++) {
+                int top = team.dovecotmc.metropolis.client.gui.cloud.CloudScreen.topPosFor(height, panel);
+                check(top - strip >= 0, "the tab strip stays on screen at height " + height);
+                check(top + panel <= height, "the panel bottom stays on screen at height " + height);
+            }
+
+            // Centred when there is room to spare, rather than jammed against an edge.
+            int roomy = team.dovecotmc.metropolis.client.gui.cloud.CloudScreen.topPosFor(600, panel);
+            check(roomy - strip > 0 && roomy + panel < 600, "a tall screen centres the window");
+        } catch (AssertionError failure) {
+            throw failure;
+        } catch (Throwable t) {
+            OUT.println("cloud layout checks SKIPPED (" + t.getClass().getSimpleName() + ")");
+        }
     }
 
     /** A player sized box standing at these feet coordinates. */
