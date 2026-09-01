@@ -21,6 +21,11 @@ import team.dovecotmc.metropolis.client.entity.EntitySittableRenderer;
 import team.dovecotmc.metropolis.entity.MetroEntities;
 import team.dovecotmc.old.metropolis.client.OldMetropolisClient;
 import team.dovecotmc.old.metropolis.client.config.OldMetroClientConfig;
+import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
+import team.dovecotmc.metropolis.client.gui.cloud.CloudHotkey;
+import team.dovecotmc.metropolis.client.gui.cloud.CloudScreen;
+import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
+import team.dovecotmc.metropolis.cloud.MetroMenus;
 
 /**
  * @author Arrokoth
@@ -33,6 +38,11 @@ public class MetropolisClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
+        // The Wah On Ar systems' client half: region screens and the cloud window.
+        MetroClientNetwork.registerAll();
+        ScreenRegistry.register(MetroMenus.CLOUD_MENU, CloudScreen::new);
+        CloudHotkey.register();
+
         if (FabricLoader.getInstance().isModLoaded("modmenu")) {
             Metropolis.LOGGER.info("Mod menu detected!");
         }

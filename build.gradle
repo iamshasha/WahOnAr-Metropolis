@@ -102,3 +102,11 @@ publishing {
         // retrieving dependencies.
     }
 }
+
+// The region and cloud self check, which otherwise needs a hand built class path.
+tasks.register('selfCheck', JavaExec) {
+    group = 'verification'
+    description = 'Runs RegionSelfCheck against the compiled mod.'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'team.dovecotmc.metropolis.region.RegionSelfCheck'
+}

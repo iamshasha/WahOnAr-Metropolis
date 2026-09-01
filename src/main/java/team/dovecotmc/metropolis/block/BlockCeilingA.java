@@ -6,6 +6,8 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
+import net.minecraft.core.Direction;
+import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
 /**
  * @author Arrokoth
@@ -26,5 +28,16 @@ public class BlockCeilingA extends Block {
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         return Block.box(0.0, 7.0, 0.0, 16.0, 9.0, 16.0);
+    }
+
+    /**
+     * Drops the faces an identical neighbour hides. These blocks are {@code noOcclusion}, so vanilla
+     * culls nothing against them and a long run of them draws every buried inner face.
+     */
+    @SuppressWarnings("deprecation")
+    @Override
+    public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
+        return MetroBlockUtil.isHiddenByIdenticalNeighbour(state, adjacentState, direction)
+                || super.skipRendering(state, adjacentState, direction);
     }
 }

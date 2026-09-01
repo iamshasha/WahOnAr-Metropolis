@@ -20,7 +20,8 @@
     "icon": "assets/metropolis/metropolis.png",
     "environment": "*",
     "mixins": [
-        "old.metropolis.mixin.json"
+        "old.metropolis.mixin.json",
+        "metropolis.mixin.json"
     ],
     "entrypoints": {
         "client": [

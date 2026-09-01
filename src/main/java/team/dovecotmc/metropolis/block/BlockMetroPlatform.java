@@ -268,4 +268,15 @@ public class BlockMetroPlatform extends HorizontalDirectionalBlock implements IB
         NORMAL,
         SLIM
     }
+
+    /**
+     * Drops the faces an identical neighbour hides. These blocks are {@code noOcclusion}, so vanilla
+     * culls nothing against them and a long run of them draws every buried inner face.
+     */
+    @SuppressWarnings("deprecation")
+    @Override
+    public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
+        return MetroBlockUtil.isHiddenByIdenticalNeighbour(state, adjacentState, direction)
+                || super.skipRendering(state, adjacentState, direction);
+    }
 }

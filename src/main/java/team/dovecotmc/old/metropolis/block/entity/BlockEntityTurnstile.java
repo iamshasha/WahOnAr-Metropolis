@@ -20,7 +20,10 @@ import team.dovecotmc.old.metropolis.init.OldMetroBlockEntities;
  */
 public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileInventory {
     public static final String TICKET_ANIMATION_START = "ticket_animation_start_time";
+    /** Which region lies beyond this gate; set with the region tool, empty until then. */
+    public static final String REGION = "metro_region";
     public long ticketAnimationStartTime;
+    public String region = "";
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
 
@@ -44,6 +47,7 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
     public void load(CompoundTag nbt) {
         super.load(nbt);
         this.ticketAnimationStartTime = nbt.getLong(TICKET_ANIMATION_START);
+        this.region = nbt.getString(REGION);
         ContainerHelper.loadAllItems(nbt, items);
     }
 
@@ -51,6 +55,7 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
     protected void saveAdditional(CompoundTag nbt) {
         super.saveAdditional(nbt);
         nbt.putLong(TICKET_ANIMATION_START, this.ticketAnimationStartTime);
+        nbt.putString(REGION, this.region);
         ContainerHelper.saveAllItems(nbt, items);
     }
 

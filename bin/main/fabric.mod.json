@@ -1,0 +1,44 @@
+{
+    "schemaVersion": 1,
+    "id": "metropolis",
+    "version": "19.1.0",
+    "name": "Metropolis",
+    "description": "Chemin de Fer Métropolitain (Modified by AimedOrpheus177 to fit the use of Wah On Ar.)",
+    "authors": [
+        "Arrokoth233",
+        "Radekemia",
+        "HQIDK",
+        "ShirahaneExpress",
+        "Yomi_307",
+        "AimedOrpheus"
+    ],
+    "contact": {
+        "repo": "https://github.com/yomi-china/Metropolis-1.20.1-fabric"
+    },
+    "license": "MIT License",
+    "icon": "assets/metropolis/metropolis.png",
+    "environment": "*",
+    "mixins": [
+        "metropolis.mixin.json"
+    ],
+    "entrypoints": {
+        "client": [
+            "team.dovecotmc.metropolis.client.MetropolisClient"
+        ],
+        "main": [
+            "team.dovecotmc.metropolis.Metropolis"
+        ],
+        "modmenu": [
+            "team.dovecotmc.metropolis.client.modmenu.MetroModMenu"
+        ],
+        "fabric-datagen": [
+            "team.dovecotmc.metropolis.datagen.MetropolisDataGenerator"
+        ]
+    },
+    "depends": {
+        "fabricloader": ">=0.14.9",
+        "fabric": "*",
+        "minecraft": "${minecraft_version}",
+        "mtr": ">=1.19.4-3.2.2"
+    }
+}

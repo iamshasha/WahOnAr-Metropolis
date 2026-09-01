@@ -8,6 +8,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
 /**
  * @project Metropolis
@@ -45,6 +46,21 @@ public class BlockHorizontalAxis extends Block {
     }
 
     static {
-        AXIS = BlockStateProperties.AXIS;
+        // HORIZONTAL_AXIS, not AXIS: every subclass here is placed along a horizontal axis and only
+        // ships x/z models. The three-value property left an axis=y state that no model covered, so
+        // the game logged a missing model for it on every resource reload. The property is still
+        // named "axis", so the blockstate files need no change.
+        AXIS = BlockStateProperties.HORIZONTAL_AXIS;
+    }
+
+    /**
+     * Drops the faces an identical neighbour hides. These blocks are {@code noOcclusion}, so vanilla
+     * culls nothing against them and a long run of them draws every buried inner face.
+     */
+    @SuppressWarnings("deprecation")
+    @Override
+    public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
+        return MetroBlockUtil.isHiddenByIdenticalNeighbour(state, adjacentState, direction)
+                || super.skipRendering(state, adjacentState, direction);
     }
 }

@@ -20,7 +20,11 @@ import team.dovecotmc.metropolis.block.entity.MetroBlockEntities;
 import team.dovecotmc.metropolis.config.MetroConfig;
 import team.dovecotmc.metropolis.entity.EntitySittable;
 import team.dovecotmc.metropolis.entity.MetroEntities;
+import team.dovecotmc.metropolis.cloud.MetroCloud;
+import team.dovecotmc.metropolis.cloud.MetroMenus;
 import team.dovecotmc.metropolis.item.MetroItems;
+import team.dovecotmc.metropolis.network.MetroServerNetwork;
+import team.dovecotmc.metropolis.region.MetroRegions;
 import team.dovecotmc.metropolis.sittable.SittableRegistries;
 import team.dovecotmc.metropolis.sittable.SittableRegistry;
 
@@ -56,6 +60,13 @@ public class Metropolis implements ModInitializer {
         MetroEntities.initialize();
         MetroItems.initialize();
         SittableRegistries.registerSittable(new SittableRegistry(MetroBlocks.BLOCK_BENCH, (state, player, hit) -> Optional.of(new Vec3(0.5, 0.1, 0.5))));
+
+        // The Wah On Ar systems: regions and immigration, ranks, and cloud storage. None of
+        // these need MTR, so they come up whether or not the legacy content does.
+        MetroMenus.initialize();
+        MetroServerNetwork.registerAll();
+        MetroRegions.register();
+        MetroCloud.register();
 
         OldMetropolis.initializeOldContent();
 
