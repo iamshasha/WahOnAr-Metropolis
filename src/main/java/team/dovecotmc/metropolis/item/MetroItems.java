@@ -85,6 +85,11 @@ public class MetroItems {
     // Sketch board
     public static final Item ITEM_SKETCH_BOARD = register("sketch_board", new ItemSketchBoard(new Item.Properties().stacksTo(1)), false);
 
+    // The Wah On Ar immigration items: an ID card that carries a region and its generation,
+    // and the tool that stamps a region onto a cross-border gate.
+    public static final Item ITEM_ID_CARD = register("id_card", new ItemIDCard(new Item.Properties(), false));
+    public static final Item ITEM_REGION_TOOL = register("region_tool", new ItemRegionTool(new Item.Properties()));
+
     public static Item register(String id, Item item) {
         return register(id, item, true);
     }
