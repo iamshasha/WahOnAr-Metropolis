@@ -36,7 +36,7 @@ public class OldMetroBlockEntities {
     public static final BlockEntityType<BlockEntityTurnstile> TURNSTILE_BLOCK_ENTITY = Registry.register(
             BuiltInRegistries.BLOCK_ENTITY_TYPE,
             new ResourceLocation(Metropolis.MOD_ID, "turnstile"),
-            FabricBlockEntityTypeBuilder.create(BlockEntityTurnstile::new, OldMetroBlocks.BLOCK_TURNSTILE, OldMetroBlocks.BLOCK_TURNSTILE_IC_ONLY).build()
+            FabricBlockEntityTypeBuilder.create(BlockEntityTurnstile::new, OldMetroBlocks.BLOCK_TURNSTILE, OldMetroBlocks.BLOCK_TURNSTILE_IC_ONLY, OldMetroBlocks.BLOCK_TURNSTILE_ID_ONLY).build()
     );
 
     public static void initialize() {

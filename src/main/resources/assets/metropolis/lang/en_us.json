@@ -329,5 +329,9 @@
   "command.metropolis.area.removed": "Removed the %s area at %s.",
   "command.metropolis.area.no_such": "No area with that number.",
   "command.metropolis.web.status_bound": "Listening on %s",
-  "command.metropolis.web.status_no_credentials": "No user name or PIN set. Run /metro_web login <user> <pin> from the console."
+  "command.metropolis.web.status_no_credentials": "No user name or PIN set. Run /metro_web login <user> <pin> from the console.",
+  "block.metropolis.turnstile_id_only": "Cross-border gates",
+  "block.metropolis.turnstile_id_only.enter": "Cross-border Gate（Leave）",
+  "block.metropolis.turnstile_id_only.exit": "Cross-border Gate（Entry）",
+  "info.metropolis.id_card.rejected": "ID card rejected"
 }

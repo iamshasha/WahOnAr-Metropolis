@@ -41,6 +41,8 @@ public class OldMetroItems {
     public static final Item ITEM_TURNSTILE_EXIT = register("turnstile_exit", new ItemTurnstile(OldMetroBlocks.BLOCK_TURNSTILE, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.EXIT));
     public static final Item ITEM_TURNSTILE_IC_ONLY_ENTER = register("turnstile_ic_only_enter", new ItemTurnstile(OldMetroBlocks.BLOCK_TURNSTILE_IC_ONLY, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.ENTER));
     public static final Item ITEM_TURNSTILE_IC_ONLY_EXIT = register("turnstile_ic_only_exit", new ItemTurnstile(OldMetroBlocks.BLOCK_TURNSTILE_IC_ONLY, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.EXIT));
+    public static final Item ITEM_TURNSTILE_ID_ONLY_ENTER = register("turnstile_id_only_enter", new ItemTurnstile(OldMetroBlocks.BLOCK_TURNSTILE_ID_ONLY, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.ENTER));
+    public static final Item ITEM_TURNSTILE_ID_ONLY_EXIT = register("turnstile_id_only_exit", new ItemTurnstile(OldMetroBlocks.BLOCK_TURNSTILE_ID_ONLY, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.EXIT));
 
     public static Item register(String id, Item item) {
         return register(id, item, true);

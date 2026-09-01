@@ -40,6 +40,8 @@ public class OldMetroBlocks {
     // Turnstile
     public static final Block BLOCK_TURNSTILE = register("turnstile", new BlockTurnstile(false));
     public static final Block BLOCK_TURNSTILE_IC_ONLY = register("turnstile_ic_only", new BlockTurnstile(true));
+    // The cross-border gate: takes an International ID and moves the holder into its region.
+    public static final Block BLOCK_TURNSTILE_ID_ONLY = register("turnstile_id_only", new BlockIDTurnstile(false));
 
     private static Block register(String id, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, new ResourceLocation(Metropolis.MOD_ID, id), block);
