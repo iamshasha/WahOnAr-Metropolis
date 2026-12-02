@@ -3,6 +3,7 @@
     "minVersion": "0.8",
     "package": "team.dovecotmc.metropolis.mixins",
     "compatibilityLevel": "JAVA_17",
+    "plugin": "team.dovecotmc.metropolis.mixins.MetropolisMixinPlugin",
     "mixins": [
         "MixinCommands",
         "MixinTrain",
@@ -13,6 +14,7 @@
     ],
     "client": [
         "MixinBlockOutlineRender",
+        "accessor.AccessorBlockRenderDispatcher",
         "MixinContainerScreenAccessor"
     ],
     "injectors": {

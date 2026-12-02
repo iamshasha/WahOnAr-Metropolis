@@ -20,7 +20,7 @@ import team.dovecotmc.metropolis.util.MetroBlockUtil;
 @SuppressWarnings("deprecation")
 public class BlockFluorescentLamp extends BlockHorizontalAxis {
     public BlockFluorescentLamp() {
-        super(Properties.of(Material.METAL).strength(4.0f).noOcclusion().lightLevel(value -> 15));
+        super(Properties.of(Material.METAL).strength(4.0f).noCollission().noOcclusion().lightLevel(value -> 15));
     }
 
     @Override

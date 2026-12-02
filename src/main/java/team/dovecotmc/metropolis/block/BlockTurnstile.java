@@ -1,6 +1,7 @@
 package team.dovecotmc.metropolis.block;
 
 import mtr.data.Station;
+import mtr.data.TicketSystem;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.nbt.CompoundTag;
@@ -35,6 +36,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.block.entity.BlockEntityTurnstile;
+import team.dovecotmc.metropolis.fare.MtrFare;
 import team.dovecotmc.metropolis.item.IItemOpenGate;
 import team.dovecotmc.metropolis.item.ItemCard;
 import team.dovecotmc.metropolis.item.ItemTicket;
@@ -137,7 +139,13 @@ public class BlockTurnstile extends HorizontalDirectionalBlock implements Entity
                 }
 
                 // Enter
-                if (stack.getItem() instanceof ItemTicket) {
+                if (stack.getItem() instanceof ItemCard) {
+                    // A card is the holder's MTR account: MTR records the entry and charges at exit.
+                    MtrFare.migrateCard(world, player, stack);
+                    if (passThrough(world, pos, player, true)) {
+                        open(world, pos, state);
+                    }
+                } else if (stack.getItem() instanceof ItemTicket) {
                     if (icOnly) {
                         world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER, SoundSource.BLOCKS, 1f, 1f);
                         player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.use_other_turnstile"), true);
@@ -153,8 +161,7 @@ public class BlockTurnstile extends HorizontalDirectionalBlock implements Entity
                     world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
 
                     CompoundTag stackNbt = stack.getOrCreateTag();
-                    stackNbt.putString(ItemTicket.ENTERED_STATION, station.name);
-                    stackNbt.putInt(ItemTicket.ENTERED_ZONE, station.zone);
+                    MtrFare.stampEntry(stackNbt, station);
 
                     ItemStack newStack = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET_USED);
                     newStack.setTag(stackNbt);
@@ -164,23 +171,27 @@ public class BlockTurnstile extends HorizontalDirectionalBlock implements Entity
                     nbt = blockEntity.saveWithoutMetadata();
                     nbt.putLong(BlockEntityTurnstile.TICKET_ANIMATION_START, world.getGameTime());
                     blockEntity.load(nbt);
-                } else if (stack.getItem() instanceof ItemCard) {
-                    if (stack.getOrCreateTag().contains(ItemCard.ENTERED_STATION) || stack.getOrCreateTag().contains(ItemCard.ENTERED_ZONE)) {
-                        world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER, SoundSource.BLOCKS, 1f, 1f);
-                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.to_service_center"), true);
-                        return InteractionResult.SUCCESS;
-                    }
-
-                    // TODO: Custom Cards sound
-                    CompoundTag stackNbt = stack.getOrCreateTag();
-                    stackNbt.putString(ItemCard.ENTERED_STATION, station.name);
-                    stackNbt.putInt(ItemCard.ENTERED_ZONE, station.zone);
-                    world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, SoundSource.BLOCKS, 1f, 1f);
-
-                    world.setBlockAndUpdate(pos, state.setValue(OPEN, true));
-                    world.scheduleTick(pos, this, CLOSE_DELAY);
                 }
             } else if (type == BlockEntityTurnstile.EnumTurnstileType.EXIT) {
+                if (stack.getItem() instanceof ItemCard) {
+                    Integer legacyEntryZone = MtrFare.migrateCard(world, player, stack);
+                    if (legacyEntryZone != null) {
+                        // Tapped in before cards used MTR's balance, so MTR has no record of this journey.
+                        int fare = MtrFare.zoneFare(legacyEntryZone, station.zone);
+                        if (!MtrFare.spend(world, player, fare)) {
+                            world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER, SoundSource.BLOCKS, 1f, 1f);
+                            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.no_enough_balance"), true);
+                            return InteractionResult.SUCCESS;
+                        }
+                        world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, SoundSource.BLOCKS, 1f, 1f);
+                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_paid", fare, MtrFare.getBalance(world, player)), true);
+                        open(world, pos, state);
+                    } else if (passThrough(world, pos, player, false)) {
+                        open(world, pos, state);
+                    }
+                    return InteractionResult.SUCCESS;
+                }
+
                 CompoundTag stackNbt = stack.getOrCreateTag();
                 if (!(stack.getItem() instanceof IItemOpenGate) && !stackNbt.contains(ItemTicket.ENTERED_STATION) && !stackNbt.contains(ItemTicket.ENTERED_ZONE)) {
                     world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER, SoundSource.BLOCKS, 1f, 1f);
@@ -195,43 +206,32 @@ public class BlockTurnstile extends HorizontalDirectionalBlock implements Entity
                         return InteractionResult.SUCCESS;
                     }
 
-                    int cost = Math.abs(station.zone - stackNbt.getInt(ItemTicket.ENTERED_ZONE)) + 1;
-                    int balance = stackNbt.getInt(ItemTicket.BALANCE);
-
-                    if (balance < cost && !(stack.getItem() instanceof IItemOpenGate)) {
-                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.no_enough_balance"), true);
-                        return InteractionResult.SUCCESS;
+                    if (!(stack.getItem() instanceof IItemOpenGate)) {
+                        int fare = MtrFare.ticketFare(world, stackNbt, station);
+                        int value = MtrFare.ticketValue(stackNbt);
+                        if (value < fare) {
+                            world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER, SoundSource.BLOCKS, 1f, 1f);
+                            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.ticket_fare_short", fare, value), true);
+                            return InteractionResult.SUCCESS;
+                        }
                     }
 
                     world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, SoundSource.BLOCKS, 1f, 1f);
                     world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
 
-                    blockEntity.setItem(0, stack);
+                    // An exit ticket is kept by the gate; leaving it in the tray let the next person pick it up.
+                    if (stack.getItem() instanceof IItemOpenGate) {
+                        blockEntity.removeItemNoUpdate(0);
+                    } else {
+                        blockEntity.setItem(0, stack);
+                    }
                     player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
 
                     nbt = blockEntity.saveWithoutMetadata();
                     nbt.putLong(BlockEntityTurnstile.TICKET_ANIMATION_START, world.getGameTime());
                     blockEntity.load(nbt);
 
-                    world.setBlockAndUpdate(pos, state.setValue(OPEN, true));
-                    world.scheduleTick(pos, this, CLOSE_DELAY);
-                } else if (stack.getItem() instanceof ItemCard) {
-                    int cost = Math.abs(station.zone - stackNbt.getInt(ItemCard.ENTERED_ZONE)) + 1;
-                    int balance = stackNbt.getInt(ItemCard.BALANCE);
-
-                    if (balance < cost) {
-                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.no_enough_balance"), true);
-                        return InteractionResult.SUCCESS;
-                    }
-
-                    // TODO: Cards sound
-                    stackNbt.remove(ItemCard.ENTERED_STATION);
-                    stackNbt.remove(ItemCard.ENTERED_ZONE);
-                    stackNbt.putInt(ItemCard.BALANCE, balance - cost);
-                    world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, SoundSource.BLOCKS, 1f, 1f);
-
-                    world.setBlockAndUpdate(pos, state.setValue(OPEN, true));
-                    world.scheduleTick(pos, this, CLOSE_DELAY);
+                    open(world, pos, state);
                 }
             }
             // TODO: Direct debit
@@ -266,6 +266,19 @@ public class BlockTurnstile extends HorizontalDirectionalBlock implements Entity
         }
 
         return InteractionResult.SUCCESS;
+    }
+
+    /** Runs MTR's own gate logic for a card, which charges the holder's MTR balance. */
+    private static boolean passThrough(Level world, BlockPos pos, Player player, boolean entering) {
+        return TicketSystem.passThrough(world, pos, player, entering, !entering,
+                MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY,
+                MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY,
+                MtrSoundUtil.TICKET_BARRIER, true).isOpen();
+    }
+
+    private void open(Level world, BlockPos pos, BlockState state) {
+        world.setBlockAndUpdate(pos, state.setValue(OPEN, true));
+        world.scheduleTick(pos, this, CLOSE_DELAY);
     }
 
     @Override

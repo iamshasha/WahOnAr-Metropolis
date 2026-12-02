@@ -1,5 +1,12 @@
 package team.dovecotmc.metropolis.block;
 
+import mtr.data.Station;
+import net.minecraft.nbt.CompoundTag;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.fare.MtrFare;
+import team.dovecotmc.metropolis.item.ItemTicket;
+import team.dovecotmc.metropolis.util.MtrStationUtil;
+
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -87,25 +94,44 @@ public class BlockFareAdjMachine extends HorizontalDirectionalBlock implements E
             if (blockEntity != null && !blockEntity.getItem(0).isEmpty()) {
                 world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
                 ServerPlayer serverPlayer = (ServerPlayer) player;
-                serverPlayer.getInventory().add(blockEntity.getItem(0));
+                serverPlayer.getInventory().placeItemBackInInventory(blockEntity.getItem(0));
                 blockEntity.removeItemNoUpdate(0);
                 serverPlayer.connection.send(blockEntity.getUpdatePacket());
                 MetroServerNetwork.removeInventoryItem(0, pos, serverPlayer);
-            } else if (blockEntity != null && player.getItemInHand(InteractionHand.MAIN_HAND).getItem().equals(MetroItems.ITEM_CARD)) {
-                world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-                ServerPlayer serverPlayer = (ServerPlayer) player;
-
-                serverPlayer.connection.send(blockEntity.getUpdatePacket());
+            } else if (blockEntity != null && player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof ItemTicket) {
+                adjustTicket(world, pos, player, player.getItemInHand(InteractionHand.MAIN_HAND));
+            } else if (blockEntity != null) {
                 MetroServerNetwork.openFareAdjustmentScreen(pos, (ServerPlayer) player);
-            } else {
-                if (blockEntity != null) {
-                    blockEntity.removeItemNoUpdate(1);
-                    MetroServerNetwork.removeInventoryItem(1, pos, (ServerPlayer) player);
-                    MetroServerNetwork.openFareAdjustmentScreen(pos, (ServerPlayer) player);
-                }
             }
         }
         return InteractionResult.SUCCESS;
+    }
+
+    /** Tops a stamped ticket up to the fare from here, paying the difference from the MTR balance. */
+    private static void adjustTicket(Level world, BlockPos pos, Player player, ItemStack stack) {
+        CompoundTag nbt = stack.getTag();
+        Station station = MtrStationUtil.getStationByPos(pos, world);
+        if (station == null) {
+            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.turnstile_error"), true);
+            return;
+        }
+        if (nbt == null || !nbt.contains(ItemTicket.ENTERED_ZONE)) {
+            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.not_entered"), true);
+            return;
+        }
+        int fare = MtrFare.ticketFare(world, nbt, station);
+        int shortfall = fare - MtrFare.ticketValue(nbt);
+        if (shortfall <= 0) {
+            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.covered", fare), true);
+            return;
+        }
+        if (!MtrFare.spend(world, player, shortfall)) {
+            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.not_enough_mtr_balance", shortfall, MtrFare.getBalance(world, player)), true);
+            return;
+        }
+        MtrFare.setTicketValue(nbt, fare);
+        world.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 1f, 1f);
+        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.adjusted", shortfall, MtrFare.getBalance(world, player)), true);
     }
 
     @Override

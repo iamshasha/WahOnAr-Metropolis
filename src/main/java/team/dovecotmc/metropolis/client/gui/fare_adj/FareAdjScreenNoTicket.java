@@ -4,6 +4,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
 import team.dovecotmc.metropolis.item.MetroItems;
@@ -231,9 +232,9 @@ public class FareAdjScreenNoTicket extends Screen {
                             pos,
                             new FareAdjPaymentData(FareAdjPaymentData.EnumTicketVendorPaymentType.PAY_FARE, price, new Component[]{
                                     MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.title"),
-                                    MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.ticket_value", price),
+                                    MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", price).getString()),
                                     MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.amount", 1)
-                            }, new ItemStack(MetroItems.ITEM_EXIT_TICKET)),
+                            }, VendorRequest.EXIT_TICKET, 0, 0),
                             this
                     ));
                 }

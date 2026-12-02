@@ -62,6 +62,18 @@ public class MetroBlockEntities {
             FabricBlockEntityTypeBuilder.create(BlockEntityPSDSmallDoorSemiAuto::new, MetroBlocks.BLOCK_PSD_JR_DOOR_1, MetroBlocks.BLOCK_PSD_JR_DOOR_2).build()
     );
 
+    public static final BlockEntityType<BlockEntityPlatformDoor> PLATFORM_DOOR_BLOCK_ENTITY = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            new ResourceLocation(Metropolis.MOD_ID, "platform_door"),
+            FabricBlockEntityTypeBuilder.create(BlockEntityPlatformDoor::new, MetroBlocks.getPlatformDoorBlocks()).build()
+    );
+
+    public static final BlockEntityType<BlockEntityPlatformDoorController> PLATFORM_DOOR_CONTROLLER_BLOCK_ENTITY = Registry.register(
+            BuiltInRegistries.BLOCK_ENTITY_TYPE,
+            new ResourceLocation(Metropolis.MOD_ID, "platform_door_controller"),
+            FabricBlockEntityTypeBuilder.create(BlockEntityPlatformDoorController::new, MetroBlocks.BLOCK_PLATFORM_DOOR_CONTROLLER_PILLAR).build()
+    );
+
     public static void initialize() {
         Metropolis.LOGGER.info("Registering Block entities");
     }

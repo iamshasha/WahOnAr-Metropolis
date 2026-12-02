@@ -56,7 +56,6 @@ public class TicketVendorPaymentScreen extends Screen {
         if (Minecraft.getInstance().level != null) {
             tipId = Minecraft.getInstance().level.random.nextInt(3);
         }
-        MetroClientNetwork.updateCurrencyItem();
     }
 
     @Override
@@ -126,7 +125,8 @@ public class TicketVendorPaymentScreen extends Screen {
         matrices.popPose();
 
         // Description price
-        Component priceText = MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.price", paymentData.value);
+        boolean paidWithCurrency = paymentData.request.paidWithCurrency;
+        Component priceText = MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.price", paidWithCurrency ? String.valueOf(paymentData.value) : money(paymentData.value));
 //        scaleFactor = 1f;
         matrices.pushPose();
         matrices.scale(scaleFactor, scaleFactor, scaleFactor);
@@ -140,12 +140,13 @@ public class TicketVendorPaymentScreen extends Screen {
 
         int balance = 0;
         if (minecraft != null && minecraft.player != null) {
-            balance = minecraft.player.getInventory().countItem(MetroClientNetwork.currencyItem);
+            // Top-ups are paid in currency items; everything else comes out of the MTR balance.
+            balance = paidWithCurrency ? minecraft.player.getInventory().countItem(MetroClientNetwork.currencyItem) : MetroClientNetwork.mtrBalance;
         }
 
         boolean ableToPay = balance >= paymentData.value;
 
-        Component balanceText = MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.balance", balance);
+        Component balanceText = MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.balance", paidWithCurrency ? String.valueOf(balance) : money(balance));
         this.font.drawShadow(
                 matrices,
                 balanceText,
@@ -154,35 +155,39 @@ public class TicketVendorPaymentScreen extends Screen {
                 ableToPay ? 0xFFFFFF : 0xFF3F3F
         );
 
-        // Item unit
-        this.font.drawShadow(
-                matrices,
-                MALocalizationUtil.literalText("×"),
-                intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4) / scaleFactor,
-                intoTexturePosY(y1 + 2) / scaleFactor,
-                0xFFFFFF
-        );
-        this.font.drawShadow(
-                matrices,
-                MALocalizationUtil.literalText("×"),
-                intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4) / scaleFactor,
-                intoTexturePosY(y1 + 18) / scaleFactor,
-                ableToPay ? 0xFFFFFF : 0xFF3F3F
-        );
+        // Item unit, only when paying in currency items
+        if (paidWithCurrency) {
+            this.font.drawShadow(
+                    matrices,
+                    MALocalizationUtil.literalText("×"),
+                    intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4) / scaleFactor,
+                    intoTexturePosY(y1 + 2) / scaleFactor,
+                    0xFFFFFF
+            );
+            this.font.drawShadow(
+                    matrices,
+                    MALocalizationUtil.literalText("×"),
+                    intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4) / scaleFactor,
+                    intoTexturePosY(y1 + 18) / scaleFactor,
+                    ableToPay ? 0xFFFFFF : 0xFF3F3F
+            );
+        }
         matrices.popPose();
 
-        this.itemRenderer.renderAndDecorateFakeItem(
-                matrices,
-                new ItemStack(MetroClientNetwork.currencyItem),
-                intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4 + font.width(MALocalizationUtil.literalText("×"))),
-                intoTexturePosY(y1 - 4 + 1)
-        );
-        this.itemRenderer.renderAndDecorateFakeItem(
-                matrices,
-                new ItemStack(MetroClientNetwork.currencyItem),
-                intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4 + font.width(MALocalizationUtil.literalText("×"))),
-                intoTexturePosY(y1 - 4 + 16 + 1)
-        );
+        if (paidWithCurrency) {
+            this.itemRenderer.renderAndDecorateFakeItem(
+                    matrices,
+                    new ItemStack(MetroClientNetwork.currencyItem),
+                    intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4 + font.width(MALocalizationUtil.literalText("×"))),
+                    intoTexturePosY(y1 - 4 + 1)
+            );
+            this.itemRenderer.renderAndDecorateFakeItem(
+                    matrices,
+                    new ItemStack(MetroClientNetwork.currencyItem),
+                    intoTexturePosX(x0 + Math.max(font.width(balanceText), font.width(priceText)) + 4 + font.width(MALocalizationUtil.literalText("×"))),
+                    intoTexturePosY(y1 - 4 + 16 + 1)
+            );
+        }
 
         // Right part
         int x2 = 176;
@@ -222,11 +227,7 @@ public class TicketVendorPaymentScreen extends Screen {
         if (thisTabHovering && pressed && ableToPay) {
             playDownSound(Minecraft.getInstance().getSoundManager());
             minecraft.setScreen(null);
-            if (paymentData.type == TicketVendorPaymentData.EnumTicketVendorPaymentType.SINGLE_TRIP || paymentData.type == TicketVendorPaymentData.EnumTicketVendorPaymentType.IC_CARD) {
-                MetroClientNetwork.ticketVendorResult(pos, paymentData.resultStack, paymentData.value);
-            } else {
-                MetroClientNetwork.ticketVendorClose(pos, paymentData.resultStack, paymentData.value);
-            }
+            MetroClientNetwork.vendorRequest(pos, paymentData.request, paymentData.requestValue, paymentData.stationId);
         }
 
         RenderSystem.disableBlend();
@@ -271,6 +272,10 @@ public class TicketVendorPaymentScreen extends Screen {
         if (this.minecraft != null) {
             this.minecraft.setScreen(this.parentScreen);
         }
+    }
+
+    private static String money(int amount) {
+        return MALocalizationUtil.translatableText("misc.metropolis.cost", amount).getString();
     }
 
     private int intoTexturePosX(double x) {

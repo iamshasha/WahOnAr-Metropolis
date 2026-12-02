@@ -10,9 +10,21 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.world.Container;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.phys.Vec3;
+import mtr.data.Station;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.fare.MtrFare;
+import team.dovecotmc.metropolis.fare.VendorRequest;
+import team.dovecotmc.metropolis.item.ItemTicket;
+import team.dovecotmc.metropolis.item.MetroItems;
+import team.dovecotmc.metropolis.util.MtrStationUtil;
+
+import java.util.Set;
 import team.dovecotmc.metropolis.Metropolis;
 import team.dovecotmc.metropolis.block.entity.BlockEntityFareAdj;
 import team.dovecotmc.metropolis.block.entity.BlockEntityTicketVendor;
@@ -28,19 +40,27 @@ import team.dovecotmc.metropolis.region.MetroRegions;
  */
 public class MetroServerNetwork {
     public static final ResourceLocation TICKET_VENDOR_GUI = new ResourceLocation(Metropolis.MOD_ID, "ticket_vendor_gui");
-    public static void openTicketVendorScreen(BlockPos pos, ServerPlayer player, ItemStack ticketStack) {
+    /**
+     * Opens the ticket vendor with everything it shows priced by the server: the player's MTR balance, the exchange
+     * rate, and the fare to every station from the one the vendor stands in.
+     *
+     * @param charge open straight on the top-up page
+     */
+    public static void openTicketVendorScreen(BlockPos pos, ServerPlayer player, boolean charge) {
+        Level world = player.getLevel();
         FriendlyByteBuf packet = PacketByteBufs.create();
         packet.writeBlockPos(pos);
-        packet.writeItem(ticketStack);
-        ServerPlayNetworking.send(player, TICKET_VENDOR_GUI, packet);
-    }
+        packet.writeBoolean(charge);
+        writeMoney(packet, world, player);
 
-    public static final ResourceLocation TICKET_VENDOR_CHARGE_GUI = new ResourceLocation(Metropolis.MOD_ID, "ticket_vendor_charge_gui");
-    public static void openTicketVendorChargeScreen(BlockPos pos, ServerPlayer player, ItemStack ticketStack) {
-        FriendlyByteBuf packet = PacketByteBufs.create();
-        packet.writeBlockPos(pos);
-        packet.writeItem(ticketStack);
-        ServerPlayNetworking.send(player, TICKET_VENDOR_CHARGE_GUI, packet);
+        Station here = MtrStationUtil.getStationByPos(pos, world);
+        Set<Station> stations = here == null ? Set.of() : MtrStationUtil.getStations(world);
+        packet.writeVarInt(stations.size());
+        for (Station station : stations) {
+            packet.writeLong(station.id);
+            packet.writeVarInt(MtrFare.fare(world, here, station));
+        }
+        ServerPlayNetworking.send(player, TICKET_VENDOR_GUI, packet);
     }
 
     public static final ResourceLocation REMOVE_INVENTORY_ITEM = new ResourceLocation(Metropolis.MOD_ID, "remove_item_in_inventory");
@@ -55,134 +75,117 @@ public class MetroServerNetwork {
     public static void openFareAdjustmentScreen(BlockPos pos, ServerPlayer player) {
         FriendlyByteBuf packet = PacketByteBufs.create();
         packet.writeBlockPos(pos);
-        ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
-        // TODO: Card charger
-        stack = ItemStack.EMPTY;
-//        if (!(stack.getItem() instanceof ItemTicket || stack.getItem() instanceof ItemCard)) {
-//            stack = ItemStack.EMPTY;
-//        }
-        packet.writeItem(stack);
+        writeMoney(packet, player.getLevel(), player);
         ServerPlayNetworking.send(player, FARE_ADJ_GUI, packet);
     }
 
-    public static final ResourceLocation TICKET_VENDOR_RESULT = new ResourceLocation(Metropolis.MOD_ID, "ticket_vendor_result");
-    private static void registerTicketVendorResultReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(TICKET_VENDOR_RESULT, (server, player, handler, buf, responseSender) -> {
+    /** Balance, exchange rate, currency item and exit ticket price, in that order. */
+    private static void writeMoney(FriendlyByteBuf packet, Level world, ServerPlayer player) {
+        packet.writeVarInt(MtrFare.getBalance(world, player));
+        packet.writeVarInt(MtrFare.balancePerCurrencyItem());
+        packet.writeItem(new ItemStack(Metropolis.config.currencyItem));
+        packet.writeVarInt(Math.max(0, Metropolis.config.maxFare));
+    }
+
+    public static final ResourceLocation VENDOR_REQUEST = new ResourceLocation(Metropolis.MOD_ID, "vendor_request");
+    private static void registerVendorRequestReceiver() {
+        ServerPlayNetworking.registerGlobalReceiver(VENDOR_REQUEST, (server, player, handler, buf, responseSender) -> {
             BlockPos pos = buf.readBlockPos();
-            ItemStack stack = buf.readItem();
-
-            // Slot definitions: 0 = Ticket, 1 = IC Card
-            int balance = buf.readInt();
-
-            Item item = Metropolis.config.currencyItem;
-            server.execute(() -> {
-                if (balance > 0) {
-                    for (int i = 0; i < balance / item.getMaxStackSize(); i++) {
-                        player.getInventory().setItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), ItemStack.EMPTY);
-                    }
-                    if (balance % item.getMaxStackSize() > 0) {
-                        player.getInventory().removeItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), balance % item.getMaxStackSize());
-                    }
-                }
-
-                Level world = player.getLevel();
-                if (world != null) {
-                    world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-                    if (world.getBlockEntity(pos) instanceof BlockEntityTicketVendor blockEntity) {
-                        blockEntity.setItem(0, stack);
-                        CompoundTag nbt = blockEntity.saveWithoutMetadata();
-                        nbt.putLong(BlockEntityTicketVendor.TICKET_ANIMATION_BEGIN_TIME, world.getGameTime());
-                        blockEntity.load(nbt);
-                        player.connection.send(blockEntity.getUpdatePacket());
-                    }
-                }
-            });
+            VendorRequest request = VendorRequest.byId(buf.readVarInt());
+            int value = buf.readVarInt();
+            long stationId = buf.readLong();
+            if (request != null) {
+                server.execute(() -> handleVendorRequest(player, pos, request, value, stationId));
+            }
         });
     }
 
-    public static final ResourceLocation TICKET_VENDOR_CLOSE = new ResourceLocation(Metropolis.MOD_ID, "ticket_vendor_close");
-    private static void registerTicketVendorCloseReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(TICKET_VENDOR_CLOSE, (server, player, handler, buf, responseSender) -> {
-            BlockPos pos = buf.readBlockPos();
-            ItemStack stack = buf.readItem();
-            int balance = buf.readInt();
-            Item item = Metropolis.config.currencyItem;
-            server.execute(() -> {
-                if (balance > 0) {
-                    for (int i = 0; i < balance / item.getMaxStackSize(); i++) {
-                        player.getInventory().setItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), ItemStack.EMPTY);
-                    }
-                    if (balance % item.getMaxStackSize() > 0) {
-                        player.getInventory().removeItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), balance % item.getMaxStackSize());
-                    }
-                }
+    private static void handleVendorRequest(ServerPlayer player, BlockPos pos, VendorRequest request, int value, long stationId) {
+        Level world = player.getLevel();
+        if (player.distanceToSqr(Vec3.atCenterOf(pos)) > 64) {
+            return;
+        }
+        BlockEntity blockEntity = world.getBlockEntity(pos);
+        boolean fromVendor = blockEntity instanceof BlockEntityTicketVendor;
+        if (request == VendorRequest.EXIT_TICKET ? !(blockEntity instanceof BlockEntityFareAdj) : !fromVendor) {
+            return;
+        }
 
-                Level world = player.getLevel();
-                if (world != null) {
-                    world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-                    if (world.getBlockEntity(pos) instanceof BlockEntityTicketVendor blockEntity) {
-                        blockEntity.removeItemNoUpdate(1);
-                        CompoundTag nbt = blockEntity.saveWithoutMetadata();
-                        player.setItemInHand(InteractionHand.MAIN_HAND, stack);
-                        blockEntity.load(nbt);
-                        player.connection.send(blockEntity.getUpdatePacket());
-                        MetroServerNetwork.removeInventoryItem(1, pos, player);
-                    }
+        switch (request) {
+            case SINGLE_TRIP_VALUE -> {
+                if (value < 1 || value > Math.max(1, Metropolis.config.maxFare)) {
+                    return;
                 }
-            });
-        });
+                ItemStack ticket = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET);
+                MtrFare.setTicketValue(ticket.getOrCreateTag(), value);
+                if (payFromBalance(player, world, value)) {
+                    deliver(player, world, pos, (Container) blockEntity, ticket);
+                }
+            }
+            case SINGLE_TRIP_TO -> {
+                Station from = MtrStationUtil.getStationByPos(pos, world);
+                Station to = MtrStationUtil.getStations(world).stream().filter(station -> station.id == stationId).findFirst().orElse(null);
+                if (from == null || to == null) {
+                    return;
+                }
+                int fare = MtrFare.fare(world, from, to);
+                ItemStack ticket = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET);
+                CompoundTag nbt = ticket.getOrCreateTag();
+                MtrFare.setTicketValue(nbt, fare);
+                nbt.putString(ItemTicket.START_STATION, from.name.split("\\|")[0]);
+                nbt.putString(ItemTicket.END_STATION, to.name.split("\\|")[0]);
+                if (payFromBalance(player, world, fare)) {
+                    deliver(player, world, pos, (Container) blockEntity, ticket);
+                }
+            }
+            case IC_CARD, TOP_UP -> {
+                if (value < (request == VendorRequest.TOP_UP ? 1 : 0)) {
+                    return;
+                }
+                if (!MtrFare.takeCurrency(player, value)) {
+                    player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.not_enough_currency"), true);
+                    return;
+                }
+                MtrFare.addBalance(world, player, value * MtrFare.balancePerCurrencyItem());
+                player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.balance_topped_up", value * MtrFare.balancePerCurrencyItem(), MtrFare.getBalance(world, player)), true);
+                if (request == VendorRequest.IC_CARD) {
+                    deliver(player, world, pos, (Container) blockEntity, new ItemStack(MetroItems.ITEM_CARD));
+                } else {
+                    world.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 1f, 1f);
+                }
+            }
+            case EXIT_TICKET -> {
+                if (payFromBalance(player, world, Math.max(0, Metropolis.config.maxFare))) {
+                    deliver(player, world, pos, (Container) blockEntity, new ItemStack(MetroItems.ITEM_EXIT_TICKET));
+                }
+            }
+        }
     }
 
-    public static final ResourceLocation FARE_ADJ_CLOSE = new ResourceLocation(Metropolis.MOD_ID, "fare_adj_close");
-    private static void registerFareAdjCloseReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(FARE_ADJ_CLOSE, (server, player, handler, buf, responseSender) -> {
-            BlockPos pos = buf.readBlockPos();
-            ItemStack stack = buf.readItem();
-            int balance = buf.readInt();
-            Item item = Metropolis.config.currencyItem;
-            server.execute(() -> {
-                System.out.println(pos);
-                System.out.println(stack);
-                System.out.println(balance);
-                System.out.println(item);
-                if (balance > 0) {
-                    for (int i = 0; i < balance / item.getMaxStackSize(); i++) {
-                        player.getInventory().setItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), ItemStack.EMPTY);
-                    }
-                    if (balance % item.getMaxStackSize() > 0) {
-                        player.getInventory().removeItem(player.getInventory().findSlotMatchingItem(new ItemStack(item)), balance % item.getMaxStackSize());
-                    }
-                }
-                
-                Level world = player.getLevel();
-                if (world != null) {
-                    world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-                    if (world.getBlockEntity(pos) instanceof BlockEntityFareAdj blockEntity) {
-                        blockEntity.setItem(0, stack);
-                        CompoundTag nbt = blockEntity.saveWithoutMetadata();
-                        nbt.putLong(BlockEntityTicketVendor.TICKET_ANIMATION_BEGIN_TIME, world.getGameTime());
-                        blockEntity.load(nbt);
-                        player.connection.send(blockEntity.getUpdatePacket());
-                    }
-                }
-            });
-        });
+    private static boolean payFromBalance(ServerPlayer player, Level world, int price) {
+        if (MtrFare.spend(world, player, price)) {
+            return true;
+        }
+        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.not_enough_mtr_balance", price, MtrFare.getBalance(world, player)), true);
+        return false;
     }
 
-    public static final ResourceLocation GET_CURRENCY_ITEM = new ResourceLocation(Metropolis.MOD_ID, "get_currency_item");
-    public static final ResourceLocation GET_CURRENCY_ITEM_RECEIVER = new ResourceLocation(Metropolis.MOD_ID, "get_currency_item_receiver");
-    public static void registerCurrencyItemReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(GET_CURRENCY_ITEM, (server, player, handler, buf, responseSender) -> {
-            ServerPlayNetworking.send(player, GET_CURRENCY_ITEM_RECEIVER, PacketByteBufs.create().writeItem(new ItemStack(Metropolis.config.currencyItem)));
-        });
-    }
-
-    public static final ResourceLocation GET_MAX_FARE = new ResourceLocation(Metropolis.MOD_ID, "get_max_fare");
-    public static final ResourceLocation GET_MAX_FARE_RECEIVER = new ResourceLocation(Metropolis.MOD_ID, "get_max_fare_receiver");
-    public static void registerMaxFareReceiver() {
-        ServerPlayNetworking.registerGlobalReceiver(GET_MAX_FARE, (server, player, handler, buf, responseSender) -> {
-            ServerPlayNetworking.send(player, GET_MAX_FARE_RECEIVER, PacketByteBufs.copy(PacketByteBufs.create().writeInt(Metropolis.config.maxFare)));
-        });
+    /** Puts what was bought in the machine's tray for the player to collect, handing back anything left there first. */
+    private static void deliver(ServerPlayer player, Level world, BlockPos pos, Container machine, ItemStack stack) {
+        ItemStack waiting = machine.getItem(0);
+        if (!waiting.isEmpty()) {
+            player.getInventory().placeItemBackInInventory(waiting);
+        }
+        machine.setItem(0, stack);
+        world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
+        if (machine instanceof BlockEntity blockEntity) {
+            CompoundTag nbt = blockEntity.saveWithoutMetadata();
+            nbt.putLong(BlockEntityTicketVendor.TICKET_ANIMATION_BEGIN_TIME, world.getGameTime());
+            blockEntity.load(nbt);
+            blockEntity.setChanged();
+            ClientboundBlockEntityDataPacket update = ClientboundBlockEntityDataPacket.create(blockEntity);
+            player.connection.send(update);
+        }
     }
 
     public static final ResourceLocation IMMIGRATION_GUI = new ResourceLocation(Metropolis.MOD_ID, "immigration_gui");
@@ -289,9 +292,6 @@ public class MetroServerNetwork {
         registerRegionToolReceiver();
         registerCloudOpenReceiver();
         registerCloudActionReceiver();
-        registerTicketVendorResultReceiver();
-        registerTicketVendorCloseReceiver();
-        registerCurrencyItemReceiver();
-        registerFareAdjCloseReceiver();
+        registerVendorRequestReceiver();
     }
 }

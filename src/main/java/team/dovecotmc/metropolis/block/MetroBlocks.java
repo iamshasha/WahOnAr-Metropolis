@@ -1,5 +1,15 @@
 package team.dovecotmc.metropolis.block;
 
+import team.dovecotmc.metropolis.block.platform_doors.BlockPlatformDoorControllerPillar;
+import team.dovecotmc.metropolis.block.platform_doors.BlockPlatformDoorHalfHeight;
+import team.dovecotmc.metropolis.block.platform_doors.BlockPlatformFenceHalfHeight;
+
+import java.util.ArrayList;
+import java.util.EnumMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
 import net.fabricmc.fabric.api.object.builder.v1.block.FabricBlockSettings;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -62,6 +72,26 @@ public class MetroBlocks {
     public static final Block BLOCK_TURNSTILE_IC_ONLY = register("turnstile_ic_only", new BlockTurnstile(true));
     public static final Block BLOCK_TURNSTILE_ID_ONLY = register("turnstile_id_only", new BlockIDTurnstile(false));
     // Sign
+    public static final Block BLOCK_TRAIN_STOP_SIGN = register("train_stop_sign", new BlockTrainStopSign(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.METAL).strength(6.0f)));
+    public static final Block BLOCK_TRAIN_SPEED_LIMIT_SIGN = register("train_speed_limit_sign", new BlockTrainSpeedLimitSign(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.METAL).strength(6.0f)));
+    public static final Block BLOCK_TRACKSIDE_SIGN_PILLAR = register("trackside_sign_pillar", new BlockSignalSignPillar(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.METAL).strength(6.0f)));
+
+    // Platform doors and fences, one per dye colour; white keeps the plain name
+    public static final Map<DyeColor, Block> BLOCK_PLATFORM_DOOR_HALF_HEIGHT_MAP = registerDyed("platform_door_half_height",
+            color -> new BlockPlatformDoorHalfHeight(BlockBehaviour.Properties.of(Material.METAL, color).noOcclusion().strength(8.0f), color, false));
+    public static final Map<DyeColor, Block> BLOCK_PLATFORM_DOOR_HALF_HEIGHT_GLASS_MAP = registerDyed("platform_door_half_height_glass",
+            color -> new BlockPlatformDoorHalfHeight(BlockBehaviour.Properties.of(Material.METAL, color).noOcclusion().strength(8.0f), color, true));
+    public static final Map<DyeColor, Block> BLOCK_PLATFORM_FENCE_HALF_HEIGHT_MAP = registerDyed("platform_fence_half_height",
+            color -> new BlockPlatformFenceHalfHeight(BlockBehaviour.Properties.of(Material.METAL, color).noOcclusion().strength(8.0f), color));
+
+    public static final Block BLOCK_PLATFORM_DOOR_CONTROLLER_PILLAR = register("platform_door_controller_pillar", new BlockPlatformDoorControllerPillar(BlockBehaviour.Properties.of(Material.METAL, MaterialColor.METAL).noOcclusion().strength(6.0f)));
+
+    public static Block[] getPlatformDoorBlocks() {
+        List<Block> blocks = new ArrayList<>(BLOCK_PLATFORM_DOOR_HALF_HEIGHT_MAP.values());
+        blocks.addAll(BLOCK_PLATFORM_DOOR_HALF_HEIGHT_GLASS_MAP.values());
+        return blocks.toArray(new Block[0]);
+    }
+
     public static final Block BLOCK_SIGN_NO_PHOTO = register("sign_no_photo", new BlockSign(BlockBehaviour.Properties.of(Material.METAL).strength(6.0f)));
 
     // PIDS
@@ -87,7 +117,10 @@ public class MetroBlocks {
     public static final Block BLOCK_CONCRETE = register("concrete", new Block(BlockBehaviour.Properties.of(Material.STONE, DyeColor.LIGHT_GRAY).strength(6.0f)));
 
     // Platform
+    public static final Block BLOCK_BLIND_PATH = register("blind_path", new BlockBlindPath(BlockBehaviour.Properties.of(Material.STONE, DyeColor.YELLOW).strength(4.0f)));
+
     public static final Block BLOCK_PLATFORM_A = register("platform_a", new BlockMetroPlatform(BlockBehaviour.Properties.of(Material.STONE, DyeColor.LIGHT_GRAY).strength(6.0f)));
+    public static final Block BLOCK_PLATFORM_A_SLIM = register("platform_a_slim", new BlockMetroPlatform(BlockBehaviour.Properties.of(Material.STONE, DyeColor.LIGHT_GRAY).strength(6.0f), BlockMetroPlatform.PlatformShape.SLIM));
 
     // Tiles
     // White
@@ -117,6 +150,14 @@ public class MetroBlocks {
     // TODO: Blind path
     //    public static final Block BLOCK_BLIND_PATH_STRIP = register("blind_path_strip", new BlockHorizontalAxis(AbstractBlock.Settings.of(Material.STONE, DyeColor.YELLOW)));
     //    public static final Block BLOCK_BLIND_PATH_POINT = register("blind_path_point", new Block(AbstractBlock.Settings.of(Material.STONE, DyeColor.YELLOW)));
+
+    private static Map<DyeColor, Block> registerDyed(String name, Function<DyeColor, Block> factory) {
+        Map<DyeColor, Block> map = new EnumMap<>(DyeColor.class);
+        for (DyeColor color : DyeColor.values()) {
+            map.put(color, register(color == DyeColor.WHITE ? name : name + "_" + color.getName(), factory.apply(color)));
+        }
+        return map;
+    }
 
     private static Block register(String id, Block block) {
         return Registry.register(BuiltInRegistries.BLOCK, new ResourceLocation(Metropolis.MOD_ID, id), block);

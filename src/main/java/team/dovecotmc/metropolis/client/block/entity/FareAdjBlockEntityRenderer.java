@@ -63,6 +63,7 @@ public class FareAdjBlockEntityRenderer implements BlockEntityRenderer<BlockEnti
             RenderSystem.setShaderColor(lightFactor, lightFactor, lightFactor, 1f);
 
             tessellator.end();
+            RenderSystem.setShaderColor(1, 1, 1, 1);
 
             RenderSystem.disableBlend();
             RenderSystem.disableDepthTest();
@@ -90,8 +91,8 @@ public class FareAdjBlockEntityRenderer implements BlockEntityRenderer<BlockEnti
                     matrices.mulPose(Axis.XP.rotationDegrees(-90));
                     matrices.mulPose(Axis.ZP.rotationDegrees(90));
                     mc.getItemRenderer().renderStatic(entity.getItem(0), ItemDisplayContext.GROUND, light, overlay, matrices, vertexConsumers, mc.level, 0);
-                    matrices.popPose();
                 }
+                matrices.popPose();
             }
             matrices.popPose();
     }

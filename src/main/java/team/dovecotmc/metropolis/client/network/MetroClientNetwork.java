@@ -23,7 +23,12 @@ import team.dovecotmc.metropolis.client.gui.ticket_vendor.TicketVendorScreen1;
 import team.dovecotmc.metropolis.client.gui.ticket_vendor.TicketVendorScreen4;
 import net.minecraft.ChatFormatting;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.fare.VendorRequest;
+import team.dovecotmc.metropolis.item.ItemTicket;
 import team.dovecotmc.metropolis.network.MetroServerNetwork;
+
+import java.util.HashMap;
+import java.util.Map;
 
 /**
  * @author Arrokoth
@@ -31,43 +36,42 @@ import team.dovecotmc.metropolis.network.MetroServerNetwork;
  * @copyright Copyright © 2024 Arrokoth All Rights Reserved.
  */
 public class MetroClientNetwork {
-    public static void ticketVendorClose(BlockPos pos, ItemStack stack, int balance) {
+    /** What the server last said about the player's money, refreshed every time a vendor or fare machine opens. */
+    public static int mtrBalance = 0;
+    public static int balancePerCurrencyItem = 10;
+    public static Item currencyItem = Items.EMERALD;
+    public static int maxFare = 128;
+
+    /** Asks the machine at {@code pos} for something; the server prices it, takes the money and makes the item. */
+    public static void vendorRequest(BlockPos pos, VendorRequest request, int value, long stationId) {
         FriendlyByteBuf buf = PacketByteBufs.create();
         buf.writeBlockPos(pos);
-        buf.writeItem(stack);
-        buf.writeInt(balance);
-        ClientPlayNetworking.send(MetroServerNetwork.TICKET_VENDOR_CLOSE, buf);
+        buf.writeVarInt(request.ordinal());
+        buf.writeVarInt(value);
+        buf.writeLong(stationId);
+        ClientPlayNetworking.send(MetroServerNetwork.VENDOR_REQUEST, buf);
     }
 
-    public static void ticketVendorResult(BlockPos pos, ItemStack stack, int balance) {
-        FriendlyByteBuf buf = PacketByteBufs.create();
-        buf.writeBlockPos(pos);
-        buf.writeItem(stack);
-        buf.writeInt(balance);
-        ClientPlayNetworking.send(MetroServerNetwork.TICKET_VENDOR_RESULT, buf);
-    }
-
-    public static void fareAdjClose(BlockPos pos, ItemStack stack, int balance) {
-        FriendlyByteBuf buf = PacketByteBufs.create();
-        buf.writeBlockPos(pos);
-        buf.writeItem(stack);
-        buf.writeInt(balance);
-        ClientPlayNetworking.send(MetroServerNetwork.FARE_ADJ_CLOSE, buf);
+    private static void readMoney(FriendlyByteBuf buf) {
+        mtrBalance = buf.readVarInt();
+        balancePerCurrencyItem = buf.readVarInt();
+        currencyItem = buf.readItem().getItem();
+        maxFare = buf.readVarInt();
+        ItemTicket.displayBalancePerCurrencyItem = balancePerCurrencyItem;
     }
 
     private static void registerTicketVendorGuiReceiver() {
         ClientPlayNetworking.registerGlobalReceiver(MetroServerNetwork.TICKET_VENDOR_GUI, (client, handler, buf, responseSender) -> {
             BlockPos pos = buf.readBlockPos();
-            ItemStack itemStack = buf.readItem();
-            client.execute(() -> client.setScreen(new TicketVendorScreen1(pos, new TicketVendorData(itemStack))));
-        });
-    }
-
-    private static void registerTicketVendorChargeGuiReceiver() {
-        ClientPlayNetworking.registerGlobalReceiver(MetroServerNetwork.TICKET_VENDOR_CHARGE_GUI, (client, handler, buf, responseSender) -> {
-            BlockPos pos = buf.readBlockPos();
-            ItemStack itemStack = buf.readItem();
-            client.execute(() -> client.setScreen(new TicketVendorScreen4(pos, null, new TicketVendorData(itemStack))));
+            boolean charge = buf.readBoolean();
+            readMoney(buf);
+            Map<Long, Integer> fares = new HashMap<>();
+            int count = buf.readVarInt();
+            for (int i = 0; i < count; i++) {
+                fares.put(buf.readLong(), buf.readVarInt());
+            }
+            TicketVendorData data = new TicketVendorData(fares);
+            client.execute(() -> client.setScreen(charge ? new TicketVendorScreen4(pos, null, data) : new TicketVendorScreen1(pos, data)));
         });
     }
 
@@ -88,33 +92,8 @@ public class MetroClientNetwork {
     private static void registerFareAdjGuiReceiver() {
         ClientPlayNetworking.registerGlobalReceiver(MetroServerNetwork.FARE_ADJ_GUI, (client, handler, buf, responseSender) -> {
             BlockPos pos = buf.readBlockPos();
-            ItemStack stack = buf.readItem();
-            client.execute(() -> client.setScreen(new FareAdjScreenMain(pos, new FareAdjData(stack))));
-        });
-    }
-
-    public static Item currencyItem = Items.EMERALD;
-
-    public static void updateCurrencyItem() {
-        ClientPlayNetworking.send(MetroServerNetwork.GET_CURRENCY_ITEM, PacketByteBufs.create());
-    }
-
-    public static void registerGetCurrencyItemReceiver() {
-        ClientPlayNetworking.registerGlobalReceiver(MetroServerNetwork.GET_CURRENCY_ITEM_RECEIVER, (client, handler, buf, responseSender) -> {
-            currencyItem = buf.readItem().getItem();
-        });
-    }
-
-
-    public static int maxFare = Metropolis.config.maxFare;
-
-    public static void updateMaxFare() {
-        ClientPlayNetworking.send(MetroServerNetwork.GET_MAX_FARE, PacketByteBufs.create());
-    }
-
-    public static void registerGetMaxFareReceiver() {
-        ClientPlayNetworking.registerGlobalReceiver(MetroServerNetwork.GET_MAX_FARE_RECEIVER, (client, handler, buf, responseSender) -> {
-            maxFare = buf.readInt();
+            readMoney(buf);
+            client.execute(() -> client.setScreen(new FareAdjScreenMain(pos, new FareAdjData(ItemStack.EMPTY))));
         });
     }
 
@@ -236,10 +215,7 @@ public class MetroClientNetwork {
         registerRegionToolReceiver();
         registerLangReceiver();
         registerTicketVendorGuiReceiver();
-        registerTicketVendorChargeGuiReceiver();
         registerRemoveInventoryItem();
-        registerGetCurrencyItemReceiver();
         registerFareAdjGuiReceiver();
-        registerGetMaxFareReceiver();
     }
 }

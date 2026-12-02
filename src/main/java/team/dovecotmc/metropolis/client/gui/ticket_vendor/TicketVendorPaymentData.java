@@ -1,7 +1,7 @@
 package team.dovecotmc.metropolis.client.gui.ticket_vendor;
 
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.item.ItemStack;
+import team.dovecotmc.metropolis.fare.VendorRequest;
 
 /**
  * @author Arrokoth
@@ -12,13 +12,19 @@ public class TicketVendorPaymentData {
     public final EnumTicketVendorPaymentType type;
     public final int value;
     public final Component[] descriptions;
-    public final ItemStack resultStack;
+    /** What to ask the server for when the player pays. */
+    public final VendorRequest request;
+    /** The request's amount: a ticket value or a number of currency items. */
+    public final int requestValue;
+    public final long stationId;
 
-    public TicketVendorPaymentData(EnumTicketVendorPaymentType type, int value, Component[] descriptions, ItemStack resultStack) {
+    public TicketVendorPaymentData(EnumTicketVendorPaymentType type, int value, Component[] descriptions, VendorRequest request, int requestValue, long stationId) {
         this.type = type;
         this.value = value;
         this.descriptions = descriptions;
-        this.resultStack = resultStack;
+        this.request = request;
+        this.requestValue = requestValue;
+        this.stationId = stationId;
     }
 
     public enum EnumTicketVendorPaymentType {

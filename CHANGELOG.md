@@ -2,6 +2,63 @@
 
 The Wah On Ar build of Metropolis, from the version this server started on. Sizes and checksums are the files `map.json` actually serves.
 
+## Unreleased
+
+### Added — from Métropolis 0.7.3
+
+Everything upstream added since this fork was taken, ported back from 1.20.1 to 1.19.4. Upstream's move of the ticketing
+code into a separate `old` package is not followed: this fork's ticketing, immigration, cloud and region code stay where
+they are.
+
+- **Half-height platform doors and fences, in all sixteen dye colours**, opened by the new **platform door controller
+  pillar** from redstone. They are placed white and dyed in the world. These need no MTR at all.
+- **Train stop sign** (number set with an ink sac), **trackside sign pillar**, and the speed limit sign block (no item yet,
+  as upstream).
+- **Blind path** tactile paving, and a **slim platform**.
+- The emergency awning pillar remembers which way it was placed, and fluorescent lamps no longer block movement.
+- Custom rail models for NTE/ENTE under `mtrsteamloco/rails`.
+- English and Simplified Chinese names from upstream, with Hong Kong and Taiwan names added here; Japanese and Russian
+  from upstream.
+- New blocks are in the pickaxe mining tag with the rest.
+
+Left out: upstream's four loose E231 `.bbmodel` files, which nothing registers, and its stricter rule that breaks legacy JR
+platform fences standing on anything but a platform — fences already built that way on the server would have broken. The
+sketch board is registered, as upstream does, but kept out of the creative tab: upstream has not finished it.
+
+### Fixed — from Métropolis 0.7.3
+
+- An exit ticket used at a turnstile was left in its tray for the next person to take.
+- The fare adjustment and ticket vendor screens' glow left the render colour tinted for whatever drew next, and the
+  station overlay left it tinted in the station's colour.
+- The train stop sign's packet now checks that the player is within reach and that the number is one the sign has; an
+  out-of-range number would have thrown on the server thread.
+
+### Changed
+
+- **Runs on the original MTR 3 or on EMTR.** The mod is built against MTR 3.2.2 and depends on `mtr`, which EMTR also
+  provides. On EMTR the platform scan is left to EMTR, which already recognises Metropolis platforms — the mixin that
+  replaced it switched off EMTR's curved platforms and doors-without-platform setting. On the original MTR the old scan
+  is still applied, since nothing else makes Metropolis platforms open train doors there.
+- **Fares are paid from MTR's balance, the same `mtr_balance` MTR's own ticket machines and gates use.** An IC card no
+  longer holds money: tapping it runs MTR's own gate logic, so the entry record, fare, fines and half fare are MTR's, and
+  a journey can start at an MTR gate and end at a Metropolis turnstile. Paper tickets are bought from the balance and
+  their exit fare follows MTR's rules — zone fares on MTR, and EMTR's distance or route fares when EMTR is installed. The
+  vendor's charge page tops the balance up with the currency item at 10 per item, MTR's own rate
+  (`balance_per_currency_item` in `common.json`). The fare adjustment machine tops a short ticket up to the fare from the
+  balance, and sells exit tickets from it.
+- **Old money is converted, not lost.** A card's stored balance moves into the holder's MTR balance the first time the
+  card is used, at the exchange rate, and is cleared from the card so it cannot be claimed twice. A card tapped in before
+  the change pays MTR's zone fare on the way out. Paper tickets sold before keep their value, converted the same way.
+
+### Fixed
+
+- **Vendors no longer take the client's word for anything.** The client used to build the finished ticket or card and say
+  how much to charge, and the server handed over whatever it was sent. The client now only names what it wants; the server
+  prices it, takes the money and makes the item.
+- Collecting from a vendor or fare adjustment machine with a full inventory dropped the item into nothing. It now lands at
+  the player's feet.
+- The fixed-value ticket buttons charged one to seven whatever they showed.
+
 ## 20.2.1
 
 ### Fixed

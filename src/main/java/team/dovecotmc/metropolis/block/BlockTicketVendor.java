@@ -31,6 +31,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.block.entity.BlockEntityTicketVendor;
 import team.dovecotmc.metropolis.block.entity.MetroBlockEntities;
+import team.dovecotmc.metropolis.fare.MtrFare;
+import team.dovecotmc.metropolis.item.ItemCard;
 import team.dovecotmc.metropolis.item.MetroItems;
 import team.dovecotmc.metropolis.network.MetroServerNetwork;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
@@ -97,24 +99,21 @@ public class BlockTicketVendor extends HorizontalDirectionalBlock implements Ent
             if (blockEntity != null && !blockEntity.getItem(0).isEmpty()) {
                 world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
                 ServerPlayer serverPlayer = (ServerPlayer) player;
-                serverPlayer.getInventory().add(blockEntity.getItem(0));
+                serverPlayer.getInventory().placeItemBackInInventory(blockEntity.getItem(0));
                 blockEntity.removeItemNoUpdate(0);
                 serverPlayer.connection.send(blockEntity.getUpdatePacket());
                 MetroServerNetwork.removeInventoryItem(0, pos, serverPlayer);
-            } else if (blockEntity != null && player.getItemInHand(InteractionHand.MAIN_HAND).getItem().equals(MetroItems.ITEM_CARD)) {
-                world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
-                ServerPlayer serverPlayer = (ServerPlayer) player;
-
-                serverPlayer.connection.send(blockEntity.getUpdatePacket());
-                MetroServerNetwork.openTicketVendorChargeScreen(pos, (ServerPlayer) player, player.getItemInHand(InteractionHand.MAIN_HAND));
-            } else {
-                if (blockEntity != null) {
-                    blockEntity.removeItemNoUpdate(1);
-                    MetroServerNetwork.removeInventoryItem(1, pos, (ServerPlayer) player);
-                    MetroServerNetwork.openTicketVendorScreen(pos, (ServerPlayer) player, blockEntity.getItem(1));
+            } else if (blockEntity != null) {
+                // Holding a card opens straight on topping up; the card stays in the hand, it holds no money.
+                boolean charge = player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof ItemCard;
+                if (charge) {
+                    MtrFare.migrateCard(world, player, player.getItemInHand(InteractionHand.MAIN_HAND));
+                    world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
                 }
+                MetroServerNetwork.openTicketVendorScreen(pos, (ServerPlayer) player, charge);
             }
         }
+
         return InteractionResult.SUCCESS;
     }
 

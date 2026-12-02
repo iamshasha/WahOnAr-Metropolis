@@ -371,12 +371,7 @@ public class TicketVendorScreen1 extends Screen {
                 playDownSound(Minecraft.getInstance().getSoundManager());
             }
 
-//            if (client.world.getBlockEntity(pos, MetroBlockEntities.TICKET_VENDOR_BLOCK_ENTITY).get().getStack(1).isEmpty()) {
-            if (this.data.cardStack.isEmpty()) {
-                this.minecraft.setScreen(new TicketVendorScreenWarning(pos));
-            } else {
-                this.minecraft.setScreen(new TicketVendorScreen4(pos, this, this.data));
-            }
+            this.minecraft.setScreen(new TicketVendorScreen4(pos, this, this.data));
         }
 
         if (grayBottomHovering && pressed) {
@@ -431,12 +426,6 @@ public class TicketVendorScreen1 extends Screen {
     @Override
     public void onClose() {
         super.onClose();
-
-        if (minecraft != null && minecraft.level != null) {
-            if (!data.cardStack.isEmpty()) {
-                MetroClientNetwork.ticketVendorClose(pos, data.cardStack, 0);
-            }
-        }
     }
 
     private int intoTexturePosX(double x) {
