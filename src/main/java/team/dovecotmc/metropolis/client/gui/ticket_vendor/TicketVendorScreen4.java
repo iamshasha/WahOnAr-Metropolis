@@ -5,6 +5,7 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
 import team.dovecotmc.metropolis.item.ItemCard;
@@ -74,7 +75,6 @@ public class TicketVendorScreen4 extends Screen {
 
     @Override
     protected void init() {
-        MetroClientNetwork.updateCurrencyItem();
     }
 
     @Override
@@ -130,7 +130,7 @@ public class TicketVendorScreen4 extends Screen {
 
                 matrices.pushPose();
                 matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-                Component price = MALocalizationUtil.translatableText("misc.metropolis.cost", String.valueOf(givenPrices[i0]));
+                Component price = MALocalizationUtil.translatableText("misc.metropolis.currency_count", String.valueOf(givenPrices[i0]));
                 font.draw(
                         matrices,
                         price,
@@ -185,20 +185,8 @@ public class TicketVendorScreen4 extends Screen {
         if (continueHovering && pressed) {
             playButtonSound(Minecraft.getInstance().getSoundManager());
 
-            ItemStack ticketStack = data.cardStack;
-
-            int balance = 0;
-            if (minecraft != null && minecraft.player != null) {
-                // TODO: Configurable item
-                balance = minecraft.player.getInventory().countItem(MetroClientNetwork.currencyItem);
-            }
-
-            if (balance >= Integer.parseInt(value)) {
-                CompoundTag nbt = ticketStack.getOrCreateTag();
-                nbt.putInt(ItemCard.BALANCE, nbt.getInt(ItemCard.BALANCE) + Integer.parseInt(value));
-                nbt.putInt(ItemCard.MAX_VALUE, nbt.getInt(ItemCard.BALANCE));
-            }
-
+            int items = Integer.parseInt(value);
+            if (items > 0) {
             this.minecraft.setScreen(new TicketVendorPaymentScreen(
                     pos,
                     new TicketVendorPaymentData(
@@ -206,12 +194,14 @@ public class TicketVendorScreen4 extends Screen {
                             Integer.parseInt(value),
                             new Component[] {
                                     MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.ic_charge.title"),
-                                    MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.ic_charge.ticket_value", this.value),
+                                    MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.ic_charge.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", items * MetroClientNetwork.balancePerCurrencyItem).getString()),
+                                    MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.mtr_balance_now", MALocalizationUtil.translatableText("misc.metropolis.cost", MetroClientNetwork.mtrBalance).getString()),
                             },
-                            ticketStack
+                            VendorRequest.TOP_UP, items, 0
                     ),
                     this
             ));
+            }
         }
 
 //        scaleFactor = 8f / this.textRenderer.fontHeight;

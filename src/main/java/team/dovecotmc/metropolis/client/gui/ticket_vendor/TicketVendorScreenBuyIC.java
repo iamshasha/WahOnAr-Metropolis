@@ -5,6 +5,8 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
+import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.item.ItemCard;
 import team.dovecotmc.metropolis.item.ItemTicket;
@@ -129,7 +131,7 @@ public class TicketVendorScreenBuyIC extends Screen {
 
                 matrices.pushPose();
                 matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-                Component price = MALocalizationUtil.translatableText("misc.metropolis.cost", String.valueOf(givenPrices[i0]));
+                Component price = MALocalizationUtil.translatableText("misc.metropolis.currency_count", String.valueOf(givenPrices[i0]));
                 font.draw(
                         matrices,
                         price,
@@ -184,10 +186,7 @@ public class TicketVendorScreenBuyIC extends Screen {
         if (continueHovering && pressed) {
             playButtonSound(Minecraft.getInstance().getSoundManager());
 
-            ItemStack ticketStack = new ItemStack(MetroItems.ITEM_CARD);
-            CompoundTag nbt = ticketStack.getOrCreateTag();
             int cost = Integer.parseInt(value);
-            nbt.putInt(ItemCard.BALANCE, cost);
 
             if (this.minecraft != null) {
                 this.minecraft.setScreen(new TicketVendorPaymentScreen(
@@ -197,10 +196,10 @@ public class TicketVendorScreenBuyIC extends Screen {
                                 cost,
                                 new Component[] {
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.buy_ic.title"),
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.buy_ic.ticket_value", cost),
+                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.buy_ic.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", cost * MetroClientNetwork.balancePerCurrencyItem).getString()),
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.amount", 1),
                                 },
-                                ticketStack
+                                VendorRequest.IC_CARD, cost, 0
                         ),
                         this
                 ));

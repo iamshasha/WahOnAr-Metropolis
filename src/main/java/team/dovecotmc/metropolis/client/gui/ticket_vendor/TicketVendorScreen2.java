@@ -17,6 +17,8 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.FastColor;
 import net.minecraft.world.item.ItemStack;
 import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.fare.MtrFare;
+import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.item.ItemTicket;
 import team.dovecotmc.metropolis.item.MetroItems;
@@ -141,7 +143,7 @@ public class TicketVendorScreen2 extends Screen {
             }
             int stationsSize = stations.size();
 
-            List<Station> sortedStations = stations.stream().sorted(Comparator.comparingInt(o -> (Math.abs(o.zone - locatedStation.zone)))).toList();
+            List<Station> sortedStations = stations.stream().sorted(Comparator.comparingInt(o -> fareTo(locatedStation, o))).toList();
 
             final int maxStrWidth = 96;
 //                int h0 = 128;
@@ -243,7 +245,7 @@ public class TicketVendorScreen2 extends Screen {
                 }
 
                 // Station cost
-                int cost = Math.abs(station.zone - locatedStation.zone) + 1;
+                int cost = fareTo(locatedStation, station);
                 Component costText = MALocalizationUtil.translatableText("misc.metropolis.cost", cost);
                 font.draw(
                         matrices,
@@ -280,12 +282,6 @@ public class TicketVendorScreen2 extends Screen {
                         stationFirstName = arr2[0];
                     }
 
-                    ItemStack ticketStack = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET);
-                    CompoundTag nbt = ticketStack.getOrCreateTag();
-                    nbt.putInt(ItemTicket.BALANCE, cost);
-                    nbt.putString(ItemTicket.START_STATION, locatedStationFirstName);
-                    nbt.putString(ItemTicket.END_STATION, stationFirstName);
-
                     this.minecraft.setScreen(new TicketVendorPaymentScreen(
                             pos,
                             new TicketVendorPaymentData(
@@ -294,10 +290,10 @@ public class TicketVendorScreen2 extends Screen {
                                     new Component[] {
                                             MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.title"),
                                             MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.from_and_to", locatedStationFirstName, stationFirstName),
-                                            MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", cost),
+                                            MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", cost).getString()),
                                             MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.amount", 1),
                                     },
-                                    ticketStack
+                                    VendorRequest.SINGLE_TRIP_TO, 0, station.id
                             ),
                             this
                     ));
@@ -321,8 +317,8 @@ public class TicketVendorScreen2 extends Screen {
         int x1 = 184;
         int y1 = 51;
 
-        // TODO: Configurable
-        int[] valuesToSelect = {1, 2, 3, 4, 5, 6, 7};
+        // Ticket values in MTR money, whose fares start at 2.
+        int[] valuesToSelect = {2, 3, 4, 5, 6, 8, 10};
 
         for (int i = 0; i < 7; i++) {
             boolean thisTabHovering = this.mouseX >= intoTexturePosX(x1) && this.mouseY >= intoTexturePosY(y1 + VALUE_TAB_BASE_HEIGHT * i) && this.mouseX <= intoTexturePosX(x1 + VALUE_TAB_BASE_WIDTH) && this.mouseY <= intoTexturePosY(y1 + VALUE_TAB_BASE_HEIGHT * i + VALUE_TAB_BASE_HEIGHT);
@@ -362,21 +358,19 @@ public class TicketVendorScreen2 extends Screen {
                     playDownSound(Minecraft.getInstance().getSoundManager());
                 }
 
-                ItemStack ticketStack = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET);
-                CompoundTag nbt = ticketStack.getOrCreateTag();
-                nbt.putInt(ItemTicket.BALANCE, i + 1);
+                int ticketValue = valuesToSelect[i];
 
                 this.minecraft.setScreen(new TicketVendorPaymentScreen(
                         pos,
                         new TicketVendorPaymentData(
                                 TicketVendorPaymentData.EnumTicketVendorPaymentType.SINGLE_TRIP,
-                                i + 1,
+                                ticketValue,
                                 new Component[] {
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.title"),
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", i + 1).getString()),
+                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", ticketValue).getString()),
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.amount", 1),
                                 },
-                                ticketStack
+                                VendorRequest.SINGLE_TRIP_VALUE, ticketValue, 0
                         ),
                         this
                 ));
@@ -460,6 +454,12 @@ public class TicketVendorScreen2 extends Screen {
     @Override
     public boolean isPauseScreen() {
         return false;
+    }
+
+    /** The server's fare, or MTR's zone fare for a station the server did not price (one added since this opened). */
+    private int fareTo(Station from, Station to) {
+        Integer fare = data.fares.get(to.id);
+        return fare != null ? fare : MtrFare.zoneFare(from.zone, to.zone);
     }
 
     @Override

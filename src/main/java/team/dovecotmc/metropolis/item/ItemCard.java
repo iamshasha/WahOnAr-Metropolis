@@ -48,15 +48,12 @@ public class ItemCard extends Item implements InterfaceTicket {
         if (infiniteBalance) {
             tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.infinity_balance"));
         } else {
-            CompoundTag nbt = stack.getOrCreateTag();
-
-            String stationName = nbt.getString(ENTERED_STATION).split("\\|")[0];
-            if (nbt.contains(ENTERED_ZONE) && nbt.contains(ENTERED_STATION))
-                tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.ticket.entered_station", stationName));
-
-            String value = MALocalizationUtil.translatableText("misc.metropolis.cost", nbt.getInt(BALANCE)).getString();
-            String maxValue = MALocalizationUtil.translatableText("misc.metropolis.cost", nbt.getInt(MAX_VALUE)).getString();
-            tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.balance", value, maxValue));
+            tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.mtr_balance"));
+            CompoundTag nbt = stack.getTag();
+            if (nbt != null && nbt.getInt(BALANCE) > 0) {
+                // Left over from when cards held their own money; moved to the MTR balance the next time it is used.
+                tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.stored_balance", nbt.getInt(BALANCE) * ItemTicket.displayBalancePerCurrencyItem));
+            }
         }
 
         super.appendHoverText(stack, world, tooltip, context);

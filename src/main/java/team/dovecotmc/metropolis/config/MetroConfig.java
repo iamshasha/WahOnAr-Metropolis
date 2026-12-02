@@ -49,6 +49,8 @@ public class MetroConfig {
     public List<String> dangerItems;
     public Item currencyItem;
     public int maxFare;
+    /** MTR balance given for one currency item, matching MTR's ticket machine. */
+    public int balancePerCurrencyItem;
 
     // Immigration web panel. Disabled until an operator sets a user name and PIN.
     public boolean webEnabled;
@@ -66,6 +68,7 @@ public class MetroConfig {
         this.dangerItems = DEFAULT_DANGER_ITEMS;
         this.currencyItem = Items.EMERALD;
         this.maxFare = 128;
+        this.balancePerCurrencyItem = 10;
         this.webEnabled = false;
         this.webBindAddress = "127.0.0.1";
         this.webPort = 8765;
@@ -98,6 +101,11 @@ public class MetroConfig {
             json.addProperty("max_fare", 128);
         }
         this.maxFare = json.get("max_fare").getAsInt();
+
+        if (!json.has("balance_per_currency_item")) {
+            json.addProperty("balance_per_currency_item", 10);
+        }
+        this.balancePerCurrencyItem = Math.max(1, json.get("balance_per_currency_item").getAsInt());
 
         if (!json.has("web_enabled")) {
             json.addProperty("web_enabled", false);

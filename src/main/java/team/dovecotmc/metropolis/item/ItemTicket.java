@@ -20,6 +20,12 @@ public class ItemTicket extends Item implements InterfaceTicket {
     public static final String BALANCE = "balance";
     public static final String ENTERED_STATION = "entered_station";
     public static final String ENTERED_ZONE = "entered_zone";
+    public static final String ENTERED_X = "entered_x";
+    public static final String ENTERED_Z = "entered_z";
+    /** Set on tickets whose value is counted in MTR balance rather than currency items. */
+    public static final String MTR_UNITS = "mtr_units";
+    /** The server's exchange rate as last sent to this client, for showing old tickets at their converted value. */
+    public static int displayBalancePerCurrencyItem = 10;
     public static final String START_STATION = "start_station";
     public static final String END_STATION = "end_station";
     public final boolean disposable;
@@ -41,7 +47,7 @@ public class ItemTicket extends Item implements InterfaceTicket {
             tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.ticket.from_and_to", nbt.getString(START_STATION), nbt.getString(END_STATION)));
 
 
-        tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.ticket.balance", nbt.getInt(BALANCE)));
+        tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.ticket.balance", nbt.getBoolean(MTR_UNITS) ? nbt.getInt(BALANCE) : nbt.getInt(BALANCE) * displayBalancePerCurrencyItem));
 
         super.appendHoverText(stack, world, tooltip, context);
     }
