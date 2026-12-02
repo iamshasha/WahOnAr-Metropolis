@@ -4,6 +4,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import team.dovecotmc.metropolis.Metropolis;
 import team.dovecotmc.metropolis.block.MetroBlocks;
@@ -42,6 +43,15 @@ public class MetroItems {
     public static final Item ITEM_TURNSTILE_ID_ONLY_EXIT = register("turnstile_id_only_exit", new ItemTurnstile(MetroBlocks.BLOCK_TURNSTILE_ID_ONLY, new Item.Properties(), BlockEntityTurnstile.EnumTurnstileType.EXIT));
 
     // Sign
+    public static final Item ITEM_TRAIN_STOP_SIGN = register("train_stop_sign", new ItemBlockWithTooltips(MetroBlocks.BLOCK_TRAIN_STOP_SIGN, new Item.Properties()));
+    public static final Item ITEM_TRACKSIDE_SIGN_PILLAR = register("trackside_sign_pillar", new BlockItem(MetroBlocks.BLOCK_TRACKSIDE_SIGN_PILLAR, new Item.Properties()));
+
+    // Platform doors: placed white, dyed in the world
+    public static final Item ITEM_PLATFORM_FENCE_HALF_HEIGHT = register("platform_fence_half_height", new ItemBlockWithTooltips(MetroBlocks.BLOCK_PLATFORM_FENCE_HALF_HEIGHT_MAP.get(DyeColor.WHITE), new Item.Properties()));
+    public static final Item ITEM_PLATFORM_DOOR_HALF_HEIGHT = register("platform_door_half_height", new ItemBlockWithTooltips(MetroBlocks.BLOCK_PLATFORM_DOOR_HALF_HEIGHT_MAP.get(DyeColor.WHITE), new Item.Properties()));
+    public static final Item ITEM_PLATFORM_DOOR_HALF_HEIGHT_GLASS = register("platform_door_half_height_glass", new ItemBlockWithTooltips(MetroBlocks.BLOCK_PLATFORM_DOOR_HALF_HEIGHT_GLASS_MAP.get(DyeColor.WHITE), new Item.Properties()));
+    public static final Item ITEM_PLATFORM_DOOR_CONTROLLER_PILLAR = register("platform_door_controller_pillar", new ItemBlockWithTooltips(MetroBlocks.BLOCK_PLATFORM_DOOR_CONTROLLER_PILLAR, new Item.Properties()));
+
     public static final Item ITEM_SIGN_NO_PHOTO = register("sign_no_photo", new BlockItem(MetroBlocks.BLOCK_SIGN_NO_PHOTO, new Item.Properties()));
 
     // Ticket Machine
@@ -79,6 +89,8 @@ public class MetroItems {
 
     // Platform
     public static final Item ITEM_PLATFORM_A = register("platform_a", new BlockItem(MetroBlocks.BLOCK_PLATFORM_A, new Item.Properties()));
+    public static final Item ITEM_PLATFORM_A_SLIM = register("platform_a_slim", new BlockItem(MetroBlocks.BLOCK_PLATFORM_A_SLIM, new Item.Properties()));
+    public static final Item ITEM_BLIND_PATH = register("blind_path", new BlockItem(MetroBlocks.BLOCK_BLIND_PATH, new Item.Properties()));
 
     // Tiles
     // White
@@ -110,6 +122,9 @@ public class MetroItems {
     // TODO?: Rails
 //    public static final Item ITEM_RAIL_CONNECTOR_5 = register("rail_connector_5", new ItemRailModifier());
     // TODO: Bridge creator
+    // Unfinished upstream: registered so worlds keep it, left out of the creative tab
+    public static final Item ITEM_SKETCH_BOARD = register("sketch_board", new ItemSketchBoard(new Item.Properties().stacksTo(1)));
+
 //    public static final Item ITEM_BRIDGE_CREATOR = register("bridge_creator", new ItemDynamicBridgeCreator());
 
     public static Item register(String id, Item item) {

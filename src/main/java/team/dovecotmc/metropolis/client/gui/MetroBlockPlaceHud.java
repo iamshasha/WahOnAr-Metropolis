@@ -123,6 +123,7 @@ public class MetroBlockPlaceHud extends GuiComponent {
                             0x545454
                     );
                 }
+                RenderSystem.setShaderColor(1, 1, 1, 1);
             }
 
             matrices.popPose();

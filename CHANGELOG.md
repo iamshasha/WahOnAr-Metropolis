@@ -4,6 +4,35 @@ The Wah On Ar build of Metropolis, from the version this server started on. Size
 
 ## Unreleased
 
+### Added — from Métropolis 0.7.3
+
+Everything upstream added since this fork was taken, ported back from 1.20.1 to 1.19.4. Upstream's move of the ticketing
+code into a separate `old` package is not followed: this fork's ticketing, immigration, cloud and region code stay where
+they are.
+
+- **Half-height platform doors and fences, in all sixteen dye colours**, opened by the new **platform door controller
+  pillar** from redstone. They are placed white and dyed in the world. These need no MTR at all.
+- **Train stop sign** (number set with an ink sac), **trackside sign pillar**, and the speed limit sign block (no item yet,
+  as upstream).
+- **Blind path** tactile paving, and a **slim platform**.
+- The emergency awning pillar remembers which way it was placed, and fluorescent lamps no longer block movement.
+- Custom rail models for NTE/ENTE under `mtrsteamloco/rails`.
+- English and Simplified Chinese names from upstream, with Hong Kong and Taiwan names added here; Japanese and Russian
+  from upstream.
+- New blocks are in the pickaxe mining tag with the rest.
+
+Left out: upstream's four loose E231 `.bbmodel` files, which nothing registers, and its stricter rule that breaks legacy JR
+platform fences standing on anything but a platform — fences already built that way on the server would have broken. The
+sketch board is registered, as upstream does, but kept out of the creative tab: upstream has not finished it.
+
+### Fixed — from Métropolis 0.7.3
+
+- An exit ticket used at a turnstile was left in its tray for the next person to take.
+- The fare adjustment and ticket vendor screens' glow left the render colour tinted for whatever drew next, and the
+  station overlay left it tinted in the station's colour.
+- The train stop sign's packet now checks that the player is within reach and that the number is one the sign has; an
+  out-of-range number would have thrown on the server thread.
+
 ### Changed
 
 - **Runs on the original MTR 3 or on EMTR.** The mod is built against MTR 3.2.2 and depends on `mtr`, which EMTR also

@@ -12,6 +12,8 @@ import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.Block;
+import team.dovecotmc.metropolis.client.network.MetroClientNetworking;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import team.dovecotmc.metropolis.Metropolis;
@@ -50,6 +52,7 @@ public class MetropolisClient implements ClientModInitializer {
         }
 
         MetroClientNetwork.registerAll();
+        MetroClientNetworking.initialize();
         ScreenRegistry.register(MetroMenus.CLOUD_MENU, CloudScreen::new);
         CloudHotkey.register();
 
@@ -59,6 +62,14 @@ public class MetropolisClient implements ClientModInitializer {
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_PANEL, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_TOP, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_SECURITY_INSPECTION_MACHINE, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRAIN_STOP_SIGN, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRAIN_SPEED_LIMIT_SIGN, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRACKSIDE_SIGN_PILLAR, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_BLIND_PATH, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_PLATFORM_DOOR_CONTROLLER_PILLAR, RenderType.cutout());
+        for (Block block : MetroBlocks.BLOCK_PLATFORM_FENCE_HALF_HEIGHT_MAP.values()) {
+            BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
+        }
 
         ModelLoadingRegistry.INSTANCE.registerResourceProvider(rm -> new MetroModelProvicer());
 
@@ -70,6 +81,7 @@ public class MetropolisClient implements ClientModInitializer {
         BlockEntityRendererRegistry.register(MetroBlockEntities.ITV_MONITOR_BLOCK_ENTITY, ctx -> new ITVMonitorBlockEntityRenderer());
         BlockEntityRendererRegistry.register(MetroBlockEntities.SECURITY_INSPECTION_MACHINE_BLOCK_ENTITY, ctx -> new SecurityInspectionMachineBlockEntityRenderer());
         BlockEntityRendererRegistry.register(MetroBlockEntities.PSD_SMALL_DOOR, ctx -> new BlockEntityRendererPSDSmallDoorSemiAuto());
+        BlockEntityRendererRegistry.register(MetroBlockEntities.PLATFORM_DOOR_BLOCK_ENTITY, ctx -> new PlatformDoorBlockEntityRenderer());
 
         EntityRendererRegistry.register(MetroEntities.SITTABLE, EntitySittableRenderer::new);
 

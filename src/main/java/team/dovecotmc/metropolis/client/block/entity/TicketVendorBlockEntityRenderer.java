@@ -66,6 +66,7 @@ public class TicketVendorBlockEntityRenderer implements BlockEntityRenderer<Bloc
                 RenderSystem.setShaderColor(lightFactor, lightFactor, lightFactor, 1f);
 
                 tessellator.end();
+            RenderSystem.setShaderColor(1, 1, 1, 1);
 
                 RenderSystem.disableBlend();
                 RenderSystem.disableDepthTest();

@@ -14,6 +14,7 @@
     ],
     "client": [
         "MixinBlockOutlineRender",
+        "accessor.AccessorBlockRenderDispatcher",
         "MixinContainerScreenAccessor"
     ],
     "injectors": {
