@@ -2,7 +2,7 @@
 
 The Wah On Ar build of Metropolis, from the version this server started on. Sizes and checksums are the files `map.json` actually serves.
 
-## Unreleased
+## 20.3.0
 
 ### Added — from Métropolis 0.7.3
 
@@ -58,6 +58,10 @@ sketch board is registered, as upstream does, but kept out of the creative tab: 
 - Collecting from a vendor or fare adjustment machine with a full inventory dropped the item into nothing. It now lands at
   the player's feet.
 - The fixed-value ticket buttons charged one to seven whatever they showed.
+
+Built against MTR 3.2.2; runs on it and on EMTR 3.3.1 or later. Needs one of them installed.
+
+`Metropolis_20.3.0.jar` · 1,075,738 B · `sha256 7ad87747ee006b5cadabf115e78b409005ef0642e3662fae4e49a1878ab1af43`
 
 ## 20.2.1
 
