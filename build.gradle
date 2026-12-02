@@ -37,10 +37,19 @@ dependencies {
     // Fabric API. This is technically optional, but you probably want it anyway.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Extended Minecraft Transit Railway (EMTR), the MTR 3 continuation the server runs.
-    // Not published to a maven; drop the Fabric 1.19.4 jar into libs/ or point -Pemtr_jar=... at it.
-    modImplementation files(project.findProperty("emtr_jar") ?: "libs/emtr-fabric-1.19.4-${project.emtr_version}.jar")
-    modRuntimeOnly "dev.architectury:architectury-fabric:${project.architectury_version}"
+    // Minecraft Transit Railway 3. Compiled against the original so nothing EMTR-only is used by accident;
+    // the extras EMTR adds are looked up at runtime.
+    def mtr = "maven.modrinth:minecraft-transit-railway:FABRIC-1.19.4-3.2.2-hotfix-1"
+    modCompileOnly mtr
+
+    // The dev client runs on the original MTR; pass -PuseEmtr to run it on EMTR instead, with its Fabric 1.19.4 jar
+    // in libs/ or given by -Pemtr_jar=...
+    if (project.hasProperty("useEmtr")) {
+        modLocalRuntime files(project.findProperty("emtr_jar") ?: "libs/emtr-fabric-1.19.4-${project.emtr_version}.jar")
+        modLocalRuntime "dev.architectury:architectury-fabric:${project.architectury_version}"
+    } else {
+        modLocalRuntime mtr
+    }
 
     // Mod menu
     modImplementation "maven.modrinth:modmenu:6.3.1"

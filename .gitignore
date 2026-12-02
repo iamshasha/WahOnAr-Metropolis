@@ -27,5 +27,5 @@ logs/
 *.log
 *.log.gz
 
-# EMTR jar (local, not on a maven)
+# EMTR jar for running the dev client on EMTR (local, not on a maven)
 libs/*.jar
