@@ -39,6 +39,6 @@
         "fabricloader": ">=0.14.9",
         "fabric": "*",
         "minecraft": "${minecraft_version}",
-        "mtr": ">=1.19.4-3.2.2"
+        "emtr": ">=1.19.4-3.3.1"
     }
 }

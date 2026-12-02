@@ -18,6 +18,10 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
+    maven {
+        name = "Architectury"
+        url = "https://maven.architectury.dev/"
+    }
 }
 
 fabricApi {
@@ -33,11 +37,10 @@ dependencies {
     // Fabric API. This is technically optional, but you probably want it anyway.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Minecraft Transit Railway
-    modImplementation "maven.modrinth:minecraft-transit-railway:FABRIC-1.19.4-3.2.2-hotfix-1"
-
-    // NTE
-    modImplementation "maven.modrinth:mtr-nte:0.5.1+1.19.4"
+    // Extended Minecraft Transit Railway (EMTR), the MTR 3 continuation the server runs.
+    // Not published to a maven; drop the Fabric 1.19.4 jar into libs/ or point -Pemtr_jar=... at it.
+    modImplementation files(project.findProperty("emtr_jar") ?: "libs/emtr-fabric-1.19.4-${project.emtr_version}.jar")
+    modRuntimeOnly "dev.architectury:architectury-fabric:${project.architectury_version}"
 
     // Mod menu
     modImplementation "maven.modrinth:modmenu:6.3.1"
