@@ -9,22 +9,29 @@ core for **EMTR 3.3.1** (while remaining backwards-compatible with vanilla MTR 3
 `MetropolisMixinPlugin`):
 
 - **EMTR 3.3.1 ticketing & fare integration**: `MtrFareUtil`, `mtr_balance` integration, legacy IC
-  card NBT balance migration, fare adjustment anti-bypass checks, and `EmtrApi` live arrival
-  countdowns (safely hidden on vanilla MTR 3).
+  card NBT balance migration, creative IC card & exit tickets, fare adjustment anti-bypass checks,
+  and `EmtrApi` live arrival countdowns (safely hidden on vanilla MTR 3).
 - **Domestic multi-modal ticket vendors**: local airplane & ferry ticket vendor
-  (`TransportMode.AIRPLANE` / `BOAT`) and cable car ticket vendor (`TransportMode.CABLE_CAR` with
-  single, round-trip, and day-pass tickets), all with inventory-full protection.
-- **0.7.3 station & trackside blocks**: half-height platform screen doors and fences, semi-auto
-  small doors, blind paths, train stop signs, signal sign pillars, and color-coded turnstiles
-  (Standard blue, IC-only pink-purple, Transfer yellow) with always-open green-arrow mode.
+  (`TransportMode.AIRPLANE` / `BOAT`, with dedicated flight and ferry ticket items) and cable car
+  ticket vendor (`TransportMode.CABLE_CAR` with single, round-trip, and day-pass tickets), all with
+  inventory-full protection.
+- **0.7.3 station & trackside blocks**: half-height platform screen doors (standard and glass) and
+  fences, semi-auto small doors, slim platform blocks, strip/point blind paths, train stop signs,
+  signal sign pillars, and color-coded turnstiles (Standard blue, IC-only pink-purple, Transfer
+  yellow) with always-open green-arrow mode.
 - **Optional DLC hooks (`team.dovecotmc.metropolis.api`)**: zero dependency on `WahOnAr-Border`.
   When `WahOnAr-Border` (`>= 1.1.0`) is installed, it registers `RegionResolver`,
-  `InternationalTicketFilter`, `TurnstileTapHook`, and vendor route/station hiding hooks; when
+  `InternationalTicketFilter`, `TurnstileTapHook` (including phone local e-ticket taps on standard
+  turnstiles), checked international ticket protection, and vendor route/station hiding hooks; when
   absent, all hooks remain inactive and currency defaults to `$`.
+- **Configuration & localization**: configurable `danger_items`, `currency_item` (default
+  `minecraft:emerald`), and `max_fare` (default `128`), with five languages (`zh_hk`, `zh_tw`,
+  `zh_cn`, `en_us`, `ja_jp`).
 
 > **Note**: Cloud storage, permission ranks, the region and immigration system, passport/e-Channel
-> gates, international ticketing, and the web panel were split out in `20.2.5` into the companion
-> expansion mod **WahOnAr-Border** (which depends one-way on `metropolis >= 20.3.0`).
+> gates, co-location checkpoints, international ticketing, the web panel, and `selfCheck` were
+> split out in `20.2.5` into the companion expansion mod **WahOnAr-Border** (which depends one-way
+> on `metropolis >= 20.3.0`).
 
 ## Requirements
 
