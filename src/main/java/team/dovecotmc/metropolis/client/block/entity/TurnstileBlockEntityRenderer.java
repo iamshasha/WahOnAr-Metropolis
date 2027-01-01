@@ -8,7 +8,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.block.model.ItemTransforms;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.entity.ItemRenderer;
 import net.minecraft.core.Direction;
@@ -23,7 +22,9 @@ import team.dovecotmc.metropolis.Metropolis;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.block.BlockTurnstile;
 import team.dovecotmc.metropolis.block.entity.BlockEntityTurnstile;
+import net.minecraft.world.item.ItemStack;
 import team.dovecotmc.metropolis.client.MetropolisClient;
+import team.dovecotmc.metropolis.item.MetroItems;
 
 /**
  * @author Arrokoth
@@ -42,11 +43,12 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
         if (world != null) {
             BlockState block = entity.getBlockState();
             Direction facing = block.getValue(HorizontalDirectionalBlock.FACING);
+            BlockEntityTurnstile.EnumTurnstileType type = BlockEntityTurnstile.EnumTurnstileType.get(block.getValue(BlockTurnstile.TYPE));
 
-            if (mc.player != null && mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() == mtr.Items.BRUSH.get()) {
+            if (type != null && mc.player != null && mc.player.getItemInHand(InteractionHand.MAIN_HAND).getItem() == mtr.Items.BRUSH.get()) {
                 matrices.pushPose();
 
-                Component text = MALocalizationUtil.translatableText("misc.metropolis.turnstile_mode." + BlockEntityTurnstile.EnumTurnstileType.get(block.getValue(BlockTurnstile.TYPE)).name().toLowerCase());
+                Component text = MALocalizationUtil.translatableText("misc.metropolis.turnstile_mode." + type.name().toLowerCase());
 
                 float textScale = (float) (font.lineHeight) / (float) font.width(text);
                 matrices.translate(0, 1.25, 0);
@@ -73,7 +75,6 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
                 matrices.popPose();
             }
 
-
             matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
             matrices.translate(8f, 8f, 8f);
             matrices.mulPose(Axis.YP.rotationDegrees(-facing.toYRot() - 180));
@@ -90,7 +91,7 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
                 BufferBuilder builder = tessellator.getBuilder();
                 float d = 4f / 16f;
 
-                // Forwards
+                // Forwards (one-way directional entry light)
                 matrices.pushPose();
                 matrices.translate(0, 0, -d - 0.1f / 16f);
 
@@ -107,7 +108,7 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
                 tessellator.end();
                 matrices.popPose();
 
-                // Backwards
+                // Backwards (one-way directional stop/exit light)
                 matrices.pushPose();
                 matrices.translate(0.5f, 0.5f, 0.5f);
                 matrices.mulPose(Axis.YP.rotationDegrees(180));
@@ -131,8 +132,7 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
                 RenderSystem.disableDepthTest();
             }
 
-            BlockEntityTurnstile.EnumTurnstileType type = BlockEntityTurnstile.EnumTurnstileType.get(block.getValue(BlockTurnstile.TYPE));
-            if (type == BlockEntityTurnstile.EnumTurnstileType.ENTER) {
+            if (type == BlockEntityTurnstile.EnumTurnstileType.ENTER || type == BlockEntityTurnstile.EnumTurnstileType.TRANSFER) {
                 if (!entity.getItem(0).isEmpty()) {
 
                     float animTime = (float) (world.getGameTime() - entity.ticketAnimationStartTime) + tickDelta;
@@ -186,45 +186,36 @@ public class TurnstileBlockEntityRenderer implements BlockEntityRenderer<BlockEn
                         matrices.popPose();
                     }
                 }
-
-//                // TODO: Render balance
-//                ClientPlayerEntity player = MinecraftClient.getInstance().player;
-//                if (player != null) {
-//                    ItemStack heldStack = player.getStackInHand(Hand.MAIN_HAND);
-//                    if (heldStack.getItem() instanceof ItemTicket || heldStack.getItem() instanceof ItemCard) {
-//                        TextRenderer textRenderer = MinecraftClient.getInstance().textRenderer;
-//                        HitResult hitResult = MinecraftClient.getInstance().crosshairTarget;
-//                        if (hitResult.getType().equals(HitResult.Type.BLOCK)) {
-//                            System.out.println(hitResult.getPos().equals(entity.getPos()));
-//                        }
-////                        if (MinecraftClient.getInstance().crosshairTarget.getType().equals(HitResult.Type.BLOCK) && MinecraftClient.getInstance().crosshairTarget.getPos())
-//                    }
-//                }
             } else if (type == BlockEntityTurnstile.EnumTurnstileType.EXIT) {
-                float animTime = (float) (world.getGameTime() - entity.ticketAnimationStartTime) + tickDelta;
-                if (animTime < 3) {
-                    matrices.pushPose();
-                    matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
-                    matrices.translate(2, 15.75, 0);
-                    matrices.scale(16f, 16f, 16f);
+                if (entity.exitAnimTicketKind != 0 && entity.clientExitAnimStartMs > 0L) {
+                    float elapsedTicks = (System.currentTimeMillis() - entity.clientExitAnimStartMs) / 50f;
+                    if (elapsedTicks >= 0f && elapsedTicks < 4f) {
+                        ItemStack visualStack = new ItemStack(
+                                entity.exitAnimTicketKind == 2 ? MetroItems.ITEM_EXIT_TICKET : MetroItems.ITEM_SINGLE_TRIP_TICKET_USED
+                        );
+                        matrices.pushPose();
+                        matrices.scale(1f / 16f, 1f / 16f, 1f / 16f);
+                        matrices.translate(2, 15.75, 0);
+                        matrices.scale(16f, 16f, 16f);
 
-                    matrices.scale(0.33f, 0.33f, 0.33f);
-                    double var0 = Math.sqrt((0.3 / 16 * (Math.min(animTime, 3) / 3f)) * 2);
-                    matrices.translate(0, -var0, var0);
-                    matrices.mulPose(Axis.XP.rotationDegrees(-45));
-                    matrices.mulPose(Axis.ZP.rotationDegrees(90));
+                        matrices.scale(0.33f, 0.33f, 0.33f);
+                        double var0 = Math.sqrt((0.3 / 16 * (Math.min(elapsedTicks, 3f) / 3f)) * 2);
+                        matrices.translate(0, -var0, var0);
+                        matrices.mulPose(Axis.XP.rotationDegrees(-45));
+                        matrices.mulPose(Axis.ZP.rotationDegrees(90));
 
-                    itemRenderer.renderStatic(
-                            entity.getItem(0),
-                            ItemDisplayContext.GROUND,
-                            light,
-                            overlay,
-                            matrices,
-                            vertexConsumers,
-                            world,
-                            0
-                    );
-                    matrices.popPose();
+                        itemRenderer.renderStatic(
+                                visualStack,
+                                ItemDisplayContext.GROUND,
+                                light,
+                                overlay,
+                                matrices,
+                                vertexConsumers,
+                                world,
+                                0
+                        );
+                        matrices.popPose();
+                    }
                 }
             }
         }

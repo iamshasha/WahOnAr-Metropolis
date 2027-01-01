@@ -5,12 +5,15 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
+import org.jetbrains.annotations.Nullable;
 
 public abstract class AbstractBlockTracksideSignBase extends HorizontalDirectionalBlock {
-    protected AbstractBlockTracksideSignBase(Properties properties) {
-        super(properties.noOcclusion());
+    protected AbstractBlockTracksideSignBase(Properties settings) {
+        super(settings.noOcclusion());
     }
 
+    @Nullable
+    @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
         return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite());
     }

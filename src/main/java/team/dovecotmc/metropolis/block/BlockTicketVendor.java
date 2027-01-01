@@ -31,9 +31,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.block.entity.BlockEntityTicketVendor;
 import team.dovecotmc.metropolis.block.entity.MetroBlockEntities;
-import team.dovecotmc.metropolis.fare.MtrFare;
-import team.dovecotmc.metropolis.item.ItemCard;
-import team.dovecotmc.metropolis.item.MetroItems;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.network.MetroServerNetwork;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
@@ -44,17 +42,42 @@ import team.dovecotmc.metropolis.util.MetroBlockUtil;
  */
 @SuppressWarnings({"deprecation", "unused"})
 public class BlockTicketVendor extends HorizontalDirectionalBlock implements EntityBlock {
+    public enum VendorMode {
+        RAIL(0),
+        AIR_FERRY(1),
+        CABLE_CAR(2);
+
+        public final int id;
+
+        VendorMode(int id) {
+            this.id = id;
+        }
+
+        public static VendorMode byId(int id) {
+            for (VendorMode m : values()) {
+                if (m.id == id) return m;
+            }
+            return RAIL;
+        }
+    }
+
     public final boolean isFunctional;
     public final Block defaultUpper;
+    public final VendorMode vendorMode;
 
     public BlockTicketVendor(boolean isFunctional) {
-        this(isFunctional, MetroBlocks.BLOCK_TICKET_VENDOR_UP_1);
+        this(isFunctional, MetroBlocks.BLOCK_TICKET_VENDOR_UP_1, VendorMode.RAIL);
     }
 
     public BlockTicketVendor(boolean isFunctional, Block defaultUpper) {
+        this(isFunctional, defaultUpper, VendorMode.RAIL);
+    }
+
+    public BlockTicketVendor(boolean isFunctional, Block defaultUpper, VendorMode vendorMode) {
         super(Properties.of(Material.METAL).strength(6.0f).noOcclusion().lightLevel(value -> 0));
         this.isFunctional = isFunctional;
         this.defaultUpper = defaultUpper;
+        this.vendorMode = vendorMode;
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
@@ -69,7 +92,7 @@ public class BlockTicketVendor extends HorizontalDirectionalBlock implements Ent
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING);
-        return MetroBlockUtil.getVoxelShapeByDirection(0.0, 0.0, 4.0, 16.0 , 16.0, 16.0, facing);
+        return MetroBlockUtil.getVoxelShapeByDirection(0.0, 0.0, 4.0, 16.0, 16.0, 16.0, facing);
     }
 
     @Override
@@ -95,25 +118,29 @@ public class BlockTicketVendor extends HorizontalDirectionalBlock implements Ent
 
         if (!world.isClientSide) {
             BlockEntityTicketVendor blockEntity = world.getBlockEntity(pos, MetroBlockEntities.TICKET_VENDOR_BLOCK_ENTITY).orElse(null);
+            ServerPlayer serverPlayer = (ServerPlayer) player;
 
             if (blockEntity != null && !blockEntity.getItem(0).isEmpty()) {
+                if (!hasInventorySpace(serverPlayer.getInventory(), blockEntity.getItem(0))) {
+                    serverPlayer.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.inventory_full"), true);
+                    return InteractionResult.SUCCESS;
+                }
                 world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
-                ServerPlayer serverPlayer = (ServerPlayer) player;
-                serverPlayer.getInventory().placeItemBackInInventory(blockEntity.getItem(0));
+                serverPlayer.getInventory().add(blockEntity.getItem(0));
                 blockEntity.removeItemNoUpdate(0);
                 serverPlayer.connection.send(blockEntity.getUpdatePacket());
                 MetroServerNetwork.removeInventoryItem(0, pos, serverPlayer);
             } else if (blockEntity != null) {
-                // Holding a card opens straight on topping up; the card stays in the hand, it holds no money.
-                boolean charge = player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof ItemCard;
-                if (charge) {
-                    MtrFare.migrateCard(world, player, player.getItemInHand(InteractionHand.MAIN_HAND));
-                    world.playSound(null, pos, SoundEvents.WOOL_PLACE, SoundSource.BLOCKS, 1f, 1f);
+                blockEntity.removeItemNoUpdate(1);
+                MetroServerNetwork.removeInventoryItem(1, pos, serverPlayer);
+                MetroServerNetwork.sendFareSync(serverPlayer);
+                if (this.vendorMode == VendorMode.RAIL) {
+                    MetroServerNetwork.openTicketVendorScreen(pos, serverPlayer, ItemStack.EMPTY);
+                } else {
+                    MetroServerNetwork.openSpecialTicketVendorScreen(pos, serverPlayer, this.vendorMode);
                 }
-                MetroServerNetwork.openTicketVendorScreen(pos, (ServerPlayer) player, charge);
             }
         }
-
         return InteractionResult.SUCCESS;
     }
 
@@ -142,5 +169,22 @@ public class BlockTicketVendor extends HorizontalDirectionalBlock implements Ent
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return this.isFunctional ? new BlockEntityTicketVendor(pos, state) : null;
+    }
+
+    public static boolean hasInventorySpace(net.minecraft.world.entity.player.Inventory inv, ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        if (inv.getFreeSlot() != -1) return true;
+        if (!stack.isStackable()) return false;
+        int remaining = stack.getCount();
+        for (ItemStack slot : inv.items) {
+            if (!slot.isEmpty() && ItemStack.isSameItemSameTags(slot, stack)) {
+                int space = Math.min(inv.getMaxStackSize(), slot.getMaxStackSize()) - slot.getCount();
+                if (space > 0) {
+                    remaining -= space;
+                    if (remaining <= 0) return true;
+                }
+            }
+        }
+        return false;
     }
 }

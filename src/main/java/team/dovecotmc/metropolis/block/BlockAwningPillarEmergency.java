@@ -19,6 +19,7 @@ public class BlockAwningPillarEmergency extends BlockHorizontalAxis implements I
 
     public BlockAwningPillarEmergency(Properties settings) {
         super(settings);
+        this.registerDefaultState(this.stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(FLIPPED, false));
     }
 
     @Override
@@ -38,29 +39,13 @@ public class BlockAwningPillarEmergency extends BlockHorizontalAxis implements I
             state = super.getStateForPlacement(ctx);
         }
 
-        // Additional rotation detection
-        Direction direction = Direction.fromYRot(ctx.getRotation());
-        if (state.getValue(AXIS).equals(Direction.Axis.X)) {
-            Direction d0 = Direction.fromAxisAndDirection(state.getValue(AXIS), Direction.AxisDirection.POSITIVE);
-            float delta = Mth.wrapDegrees(d0.toYRot() - ctx.getRotation() + 90);
-
-            if (Mth.abs(delta) < 90) {
-                state = state.setValue(FLIPPED, true);
-            } else {
-                state = state.setValue(FLIPPED, false);
-            }
-        } else {
-            Direction d0 = Direction.fromAxisAndDirection(state.getValue(AXIS), Direction.AxisDirection.POSITIVE);
-            float delta = Mth.wrapDegrees(d0.toYRot() - ctx.getRotation() + 90);
-
-            if (Mth.abs(delta) < 90) {
-                state = state.setValue(FLIPPED, true);
-            } else {
-                state = state.setValue(FLIPPED, false);
-            }
+        if (state == null) {
+            return null;
         }
 
-        return state;
+        Direction d0 = Direction.fromAxisAndDirection(state.getValue(AXIS), Direction.AxisDirection.POSITIVE);
+        float delta = Mth.wrapDegrees(d0.toYRot() - ctx.getRotation() + 90);
+        return state.setValue(FLIPPED, Mth.abs(delta) < 90);
     }
 
     @Override

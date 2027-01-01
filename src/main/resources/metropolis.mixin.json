@@ -3,21 +3,21 @@
     "minVersion": "0.8",
     "package": "team.dovecotmc.metropolis.mixins",
     "compatibilityLevel": "JAVA_17",
-    "plugin": "team.dovecotmc.metropolis.mixins.MetropolisMixinPlugin",
     "mixins": [
-        "MixinCommands",
+        "MixinPacketTrainDataGuiServer",
+        "MixinTicketSystem",
         "MixinTrain",
         "MixinTrainAccessor",
         "MixinTrainServer"
     ],
-    "server": [
-    ],
+    "server": [],
     "client": [
         "MixinBlockOutlineRender",
-        "accessor.AccessorBlockRenderDispatcher",
-        "MixinContainerScreenAccessor"
+        "MixinTicketMachineScreen",
+        "accessor.AccessorBlockRenderDispatcher"
     ],
     "injectors": {
         "defaultRequire": 1
-    }
+    },
+    "plugin": "team.dovecotmc.metropolis.mixins.MetropolisMixinPlugin"
 }

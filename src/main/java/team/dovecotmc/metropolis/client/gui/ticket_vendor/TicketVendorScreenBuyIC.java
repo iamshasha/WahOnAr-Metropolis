@@ -1,330 +1,120 @@
 package team.dovecotmc.metropolis.client.gui.ticket_vendor;
 
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import team.dovecotmc.metropolis.Metropolis;
-import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
-import team.dovecotmc.metropolis.fare.VendorRequest;
-import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
-import team.dovecotmc.metropolis.item.ItemCard;
-import team.dovecotmc.metropolis.item.ItemTicket;
-import team.dovecotmc.metropolis.item.MetroItems;
-
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Objects;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
-import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import net.minecraft.world.item.ItemStack;
+import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
+import team.dovecotmc.metropolis.util.MtrFareUtil;
 
 /**
- * @author Arrokoth
- * @project Metropolis
- * @copyright Copyright © 2024 Arrokoth All Rights Reserved.
+ * IC Card purchase screen aligned pixel-perfectly to ticket_vendor_payment_base.png:
+ * - Left recessed info box: x=36..169 (w=134), y=51..178 (h=128)
+ * - Right button area:      x=171..247 (confirm & back centered at x=180, w=57)
+ * ESC returns to TicketVendorScreen1.
  */
 public class TicketVendorScreenBuyIC extends Screen {
-    private static final ResourceLocation BG_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/ticket_vendor_buy_ic_base.png");
-    protected static final int BG_TEXTURE_WIDTH = 256;
-    protected static final int BG_TEXTURE_HEIGHT = 196;
+    private static final ResourceLocation BG_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_payment/ticket_vendor_payment_base.png");
+    private static final ResourceLocation CONTINUE_BUTTON_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_payment/continue_button.png");
+    private static final ResourceLocation CONTINUE_BUTTON_HOVER_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_payment/continue_button_hover.png");
+    private static final ResourceLocation BACK_BTN_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_2/value_button_base.png");
+    private static final ResourceLocation BACK_BTN_HOVER_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_2/value_button_base_hover.png");
 
-    private static final ResourceLocation BUTTON_UPPER_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_upper.png");
-    private static final ResourceLocation BUTTON_UPPER_TEXTURE_HOVER_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_upper_hover.png");
-    protected static final int BUTTON_UPPER_TEXTURE_WIDTH = 64;
-    protected static final int BUTTON_UPPER_TEXTURE_HEIGHT = 14;
+    private static final int BG_TEXTURE_WIDTH = 256;
+    private static final int BG_TEXTURE_HEIGHT = 196;
+    private static final int BTN_W = 57;
+    private static final int BTN_H = 16;
 
-    private static final ResourceLocation BUTTON_CONTINUE_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_continue.png");
-    private static final ResourceLocation BUTTON_CONTINUE_TEXTURE_HOVER_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_continue_hover.png");
-    protected static final int BUTTON_CONTINUE_TEXTURE_WIDTH = 60;
-    protected static final int BUTTON_CONTINUE_TEXTURE_HEIGHT = 16;
-
-    private static final ResourceLocation BUTTON_NUMBER_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_number.png");
-    private static final ResourceLocation BUTTON_NUMBER_TEXTURE_HOVER_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_number_hover.png");
-    private static final ResourceLocation BUTTON_NUMBER_TEXTURE_DOWN_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/ticket_vendor_buy_ic/button_number_down.png");
-    protected static final int BUTTON_NUMBER_TEXTURE_WIDTH = 18;
-    protected static final int BUTTON_NUMBER_TEXTURE_HEIGHT = 14;
+    // Exact box alignment measured from ticket_vendor_payment_base.png
+    private static final int INFO_X = 41;
+    private static final int INFO_W = 124;
+    private static final int CONFIRM_X = 180;
+    private static final int CONFIRM_Y = 128;
+    private static final int BACK_X = 180;
+    private static final int BACK_Y = 162;
 
     protected final Screen parentScreen;
     protected final BlockPos pos;
-    public final List<Integer> inputToHandle;
-    public final List<Integer> inputToHandle2;
-
-    protected double mouseX = 0;
-    protected double mouseY = 0;
-    protected boolean pressing = true;
-    private boolean lastPressing = true;
-    protected boolean pressed = false;
-    protected String value = "0";
+    private boolean paymentFailed = false;
+    private boolean payWithEmerald = false;
+    private static final int PAY_TOGGLE_Y = 112;
+    private static final int PAY_TOGGLE_H = 12;
 
     public TicketVendorScreenBuyIC(BlockPos pos, Screen parentScreen, TicketVendorData data) {
         super(MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_buy_ic.title"));
         this.pos = pos;
         this.parentScreen = parentScreen;
-        this.inputToHandle = new ArrayList<>();
-        this.inputToHandle2 = new ArrayList<>();
     }
 
-    @Override
-    protected void init() {
+    public void onTxResult(boolean success) {
+        if (success) {
+            this.paymentFailed = false;
+            if (this.minecraft != null) {
+                this.minecraft.setScreen(null);
+            }
+        } else {
+            this.paymentFailed = true;
+        }
+    }
+
+    private void drawScaledClipped(PoseStack matrices, Component text, float x, float y, float maxWidth, float scale, int color, boolean shadow) {
+        String clipped = this.font.plainSubstrByWidth(text.getString(), (int) (maxWidth / scale));
+        matrices.pushPose();
+        matrices.scale(scale, scale, 1f);
+        if (shadow) {
+            this.font.drawShadow(matrices, clipped, x / scale, y / scale, color);
+        } else {
+            this.font.draw(matrices, clipped, x / scale, y / scale, color);
+        }
+        matrices.popPose();
     }
 
     @Override
     public void render(PoseStack matrices, int mouseX, int mouseY, float delta) {
         this.fillGradient(matrices, 0, 0, this.width, this.height, -1072689136, -804253680);
-//        renderTooltip();
+
+        int x = (this.width - BG_TEXTURE_WIDTH) / 2;
+        int y = (this.height - BG_TEXTURE_HEIGHT) / 2;
 
         RenderSystem.assertOnRenderThread();
-        RenderSystem.setShaderColor(1, 1, 1, 1);
+        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
 
         RenderSystem.setShaderTexture(0, BG_TEXTURE_ID);
-        blit(
-                matrices,
-                this.width / 2 - BG_TEXTURE_WIDTH / 2,
-                this.height / 2 - BG_TEXTURE_HEIGHT / 2,
-                0,
-                0,
-                BG_TEXTURE_WIDTH, BG_TEXTURE_HEIGHT,
-                BG_TEXTURE_WIDTH, BG_TEXTURE_HEIGHT
-        );
+        blit(matrices, x, y, 0, 0, BG_TEXTURE_WIDTH, BG_TEXTURE_HEIGHT, BG_TEXTURE_WIDTH, BG_TEXTURE_HEIGHT);
 
-        float scaleFactor = 8f / this.font.lineHeight;
+        // Confirm button
+        int cx = x + CONFIRM_X;
+        int cy = y + CONFIRM_Y;
+        boolean confirmHover = mouseX >= cx && mouseX < cx + BTN_W && mouseY >= cy && mouseY < cy + BTN_H;
+        RenderSystem.setShaderTexture(0, confirmHover ? CONTINUE_BUTTON_HOVER_ID : CONTINUE_BUTTON_TEXTURE_ID);
+        blit(matrices, cx, cy, 0, 0, BTN_W, BTN_H, BTN_W, BTN_H);
 
-        // Given prices
-        int x0 = 31;
-        int y0 = 35;
-        int i0 = 0;
-        // TODO: Configurable
-        int[] givenPrices = {1, 2, 4, 8, 16, 24, 32, 48, 64};
-        for (int j = 0; j < 3; j++) {
-            for (int i = 0; i < 3; i++) {
-                int x1a = intoTexturePosX(x0 + (BUTTON_UPPER_TEXTURE_WIDTH + 1) * i);
-                int y1a = intoTexturePosY(y0 + (BUTTON_UPPER_TEXTURE_HEIGHT + 2) * j);
-                boolean hovering = mouseX >= x1a && mouseY >= y1a && mouseX < x1a + BUTTON_CONTINUE_TEXTURE_WIDTH && mouseY < y1a + BUTTON_CONTINUE_TEXTURE_HEIGHT;
-                if (hovering) {
-                    RenderSystem.setShaderTexture(0, BUTTON_UPPER_TEXTURE_HOVER_ID);
-                } else {
-                    RenderSystem.setShaderTexture(0, BUTTON_UPPER_TEXTURE_ID);
-                    RenderSystem.setShaderColor(96f / 256f, 96f / 256f, 96f / 256f, 1f);
-                }
+        // Back button
+        int bx = x + BACK_X;
+        int by = y + BACK_Y;
+        boolean backHover = mouseX >= bx && mouseX < bx + BTN_W && mouseY >= by && mouseY < by + BTN_H;
+        RenderSystem.setShaderTexture(0, backHover ? BACK_BTN_HOVER_ID : BACK_BTN_TEXTURE_ID);
+        blit(matrices, bx, by, 0, 0, BTN_W, BTN_H, BTN_W, BTN_H);
 
-                blit(
-                        matrices,
-                        intoTexturePosX(x0 + (BUTTON_UPPER_TEXTURE_WIDTH + 1) * i),
-                        intoTexturePosY(y0 + (BUTTON_UPPER_TEXTURE_HEIGHT + 2) * j),
-                        0,
-                        0,
-                        BUTTON_UPPER_TEXTURE_WIDTH, BUTTON_UPPER_TEXTURE_HEIGHT,
-                        BUTTON_UPPER_TEXTURE_WIDTH, BUTTON_UPPER_TEXTURE_HEIGHT
-                );
-                RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
+        RenderSystem.disableBlend();
 
-                matrices.pushPose();
-                matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-                Component price = MALocalizationUtil.translatableText("misc.metropolis.currency_count", String.valueOf(givenPrices[i0]));
-                font.draw(
-                        matrices,
-                        price,
-                        intoTexturePosX(x0 + (BUTTON_UPPER_TEXTURE_WIDTH + 1) * i + (BUTTON_UPPER_TEXTURE_WIDTH / 2f - font.width(price) * scaleFactor / 2f)) / scaleFactor,
-                        intoTexturePosY(y0 + (BUTTON_UPPER_TEXTURE_HEIGHT + 2) * j + (BUTTON_UPPER_TEXTURE_HEIGHT / 2f - font.lineHeight * scaleFactor / 2f) + 1) / scaleFactor,
-                        0xFFFFFF
-                );
-                matrices.popPose();
-
-                if (hovering && pressed) {
-                    playButtonSound(Minecraft.getInstance().getSoundManager());
-                    this.value = String.valueOf(givenPrices[i0]);
-                }
-
-                i0++;
-            }
-        }
-
-        // Continue button
-        int x1 = 165;
-        int y1 = 85;
-        boolean continueHovering = mouseX >= intoTexturePosX(x1) && mouseY >= intoTexturePosY(y1) && mouseX < intoTexturePosX(x1) + BUTTON_CONTINUE_TEXTURE_WIDTH && mouseY < intoTexturePosY(y1) + BUTTON_CONTINUE_TEXTURE_HEIGHT;
-        if (continueHovering) {
-            RenderSystem.setShaderTexture(0, BUTTON_CONTINUE_TEXTURE_HOVER_ID);
-        } else {
-            RenderSystem.setShaderTexture(0, BUTTON_CONTINUE_TEXTURE_ID);
-            RenderSystem.setShaderColor(241f / 256f, 175f / 256f, 21f / 256f, 1f);
-        }
-        blit(
-                matrices,
-                intoTexturePosX(x1),
-                intoTexturePosY(y1),
-                0,
-                0,
-                BUTTON_CONTINUE_TEXTURE_WIDTH, BUTTON_CONTINUE_TEXTURE_HEIGHT,
-                BUTTON_CONTINUE_TEXTURE_WIDTH, BUTTON_CONTINUE_TEXTURE_HEIGHT
-        );
-        RenderSystem.setShaderColor(1f, 1f, 1f, 1f);
-
-        matrices.pushPose();
-        matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-        Component continueText = MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_buy_ic.continue");
-        font.draw(
-                matrices,
-                continueText,
-                intoTexturePosX(x1 + (BUTTON_CONTINUE_TEXTURE_WIDTH / 2f - font.width(continueText) * scaleFactor / 2f)) / scaleFactor,
-                intoTexturePosY(y1 + (BUTTON_CONTINUE_TEXTURE_HEIGHT / 2f - font.lineHeight * scaleFactor / 2f) + 1) / scaleFactor,
-                0xFFFFFF
-        );
-        matrices.popPose();
-
-        if (continueHovering && pressed) {
-            playButtonSound(Minecraft.getInstance().getSoundManager());
-
-            int cost = Integer.parseInt(value);
-
-            if (this.minecraft != null) {
-                this.minecraft.setScreen(new TicketVendorPaymentScreen(
-                        pos,
-                        new TicketVendorPaymentData(
-                                TicketVendorPaymentData.EnumTicketVendorPaymentType.IC_CARD,
-                                cost,
-                                new Component[] {
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.buy_ic.title"),
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.buy_ic.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", cost * MetroClientNetwork.balancePerCurrencyItem).getString()),
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.amount", 1),
-                                },
-                                VendorRequest.IC_CARD, cost, 0
-                        ),
-                        this
-                ));
-            }
-        }
-
-//        scaleFactor = 8f / this.textRenderer.fontHeight;
-
-        // Numbers
-        int x2 = 32;
-        int y2 = 128;
-        int i1 = 1;
-        for (int i = 0; i < 4; i++) {
-            for (int j = 0; j < 3; j++) {
-                boolean thisHover =
-                        mouseX >= intoTexturePosX(x2 + (BUTTON_NUMBER_TEXTURE_WIDTH) * j) &&
-                                mouseY >= intoTexturePosY(y2 + (BUTTON_NUMBER_TEXTURE_HEIGHT) * i) &&
-                                mouseX < intoTexturePosX(x2 + (BUTTON_NUMBER_TEXTURE_WIDTH) * j + BUTTON_NUMBER_TEXTURE_WIDTH) &&
-                                mouseY < intoTexturePosY(y2 + (BUTTON_NUMBER_TEXTURE_HEIGHT) * i + BUTTON_NUMBER_TEXTURE_HEIGHT);
-                if (thisHover) {
-                    if (pressing) {
-                        RenderSystem.setShaderTexture(0, BUTTON_NUMBER_TEXTURE_DOWN_ID);
-                    } else {
-                        RenderSystem.setShaderTexture(0, BUTTON_NUMBER_TEXTURE_HOVER_ID);
-                    }
-                } else {
-                    RenderSystem.setShaderTexture(0, BUTTON_NUMBER_TEXTURE_ID);
-                }
-
-                if (i1 <= 9 && inputToHandle2.contains(i1)) {
-                    RenderSystem.setShaderTexture(0, BUTTON_NUMBER_TEXTURE_DOWN_ID);
-                } else if (i1 == 11 && inputToHandle2.contains(0)) {
-                    RenderSystem.setShaderTexture(0, BUTTON_NUMBER_TEXTURE_DOWN_ID);
-                }
-
-                blit(
-                        matrices,
-                        intoTexturePosX(x2 + (BUTTON_NUMBER_TEXTURE_WIDTH) * j),
-                        intoTexturePosY(y2 + (BUTTON_NUMBER_TEXTURE_HEIGHT) * i),
-                        0,
-                        0,
-                        BUTTON_NUMBER_TEXTURE_WIDTH, BUTTON_NUMBER_TEXTURE_HEIGHT,
-                        BUTTON_NUMBER_TEXTURE_WIDTH, BUTTON_NUMBER_TEXTURE_HEIGHT
-                );
-
-                matrices.pushPose();
-                matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-                Component text = MALocalizationUtil.literalText(String.valueOf(i1));
-
-                if (i1 == 10) {
-                    text = MALocalizationUtil.literalText("#");
-                } else if (i1 == 11) {
-                    text = MALocalizationUtil.literalText("0");
-                } else if (i1 == 12) {
-                    text = MALocalizationUtil.literalText("←");
-                }
-
-                this.font.draw(
-                        matrices,
-                        text,
-                        intoTexturePosX((x2 + (BUTTON_NUMBER_TEXTURE_WIDTH) * j + BUTTON_NUMBER_TEXTURE_WIDTH / 2f) - this.font.width(text) / 2f) / scaleFactor,
-                        intoTexturePosY((y2 + (BUTTON_NUMBER_TEXTURE_HEIGHT) * i + BUTTON_NUMBER_TEXTURE_HEIGHT / 2f) - this.font.lineHeight / 2f + 2) / scaleFactor,
-                        0x3F3F3F
-                );
-                matrices.popPose();
-
-                if (thisHover && pressed) {
-                    playButtonSound(Minecraft.getInstance().getSoundManager());
-                    String buffer = this.value;
-                    if (Long.parseLong(this.value) < Integer.MAX_VALUE) {
-                        if (i1 <= 9) {
-                            if (Objects.equals(this.value, "0"))
-                                buffer = String.valueOf(i1);
-                            else
-                                buffer += String.valueOf(i1);
-                        } if (i1 == 10) {
-                            // TODO: What the hashtag
-                        } else if (i1 == 11) {
-                            if (!Objects.equals(buffer, "0"))
-                                buffer += "0";
-                        } else if (i1 == 12) {
-                            if (this.value.length() > 1) {
-                                buffer = buffer.substring(0, buffer.length() - 1);
-                            } else if (this.value.length() == 1) {
-                                buffer = "0";
-                            }
-                        }
-                        try {
-                            if (!(Long.parseLong(buffer) > Integer.MAX_VALUE)) {
-                                this.value = buffer;
-                            }
-                        } catch (Exception e) {
-                            e.printStackTrace();
-                        }
-                    }
-                }
-                i1++;
-            }
-        }
-
-        // Keyboard number input
-        if (inputToHandle.size() > 0) {
-            int k0 = inputToHandle.get(0);
-            String buffer = this.value;
-            playButtonSound(Minecraft.getInstance().getSoundManager());
-            if (Objects.equals(buffer, "0"))
-                buffer = String.valueOf(k0);
-            else
-                buffer += String.valueOf(k0);
-            try {
-                if (!(Long.parseLong(buffer) > Integer.MAX_VALUE)) {
-                    this.value = buffer;
-                }
-            } catch (Exception e) {
-                e.printStackTrace();
-            }
-        }
-
-        // Render text
-        // Title
+        // Header title
         MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         this.font.drawInBatch8xOutline(
-                MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_buy_ic.title").getVisualOrderText(),
-                intoTexturePosX(36),
-                intoTexturePosY(12),
+                this.title.getVisualOrderText(),
+                x + 36,
+                y + 12,
                 0xFFFFFF,
                 0x16161B,
                 matrices.last().pose(),
@@ -333,79 +123,87 @@ public class TicketVendorScreenBuyIC extends Screen {
         );
         immediate.endBatch();
 
-        // Charge Value
-        matrices.pushPose();
-        matrices.scale(scaleFactor, scaleFactor, scaleFactor);
-        this.font.drawShadow(
-                matrices,
-                MALocalizationUtil.translatableText("misc.metropolis.cost", this.value),
-                intoTexturePosX(38) / scaleFactor,
-                intoTexturePosY(90) / scaleFactor,
-                0xFFFFFF
-        );
-        matrices.popPose();
+        Minecraft mc = Minecraft.getInstance();
+        int mtrBalance = MtrFareUtil.getPlayerMtrBalance(mc.level, mc.player);
+        int emeralds = mc.player != null ? MtrFareUtil.countEmeralds(mc.player) : 0;
 
-        matrices.popPose();
+        // Info text strictly inside left recessed box (x=36..169, y=51..178)
+        drawScaledClipped(matrices, MALocalizationUtil.translatableText("gui.metropolis.buy_ic.price", MtrFareUtil.IC_CARD_PRICE), x + INFO_X, y + 60, INFO_W, 0.85f, 0xFFFFFF, true);
+        drawScaledClipped(matrices, MALocalizationUtil.translatableText("gui.metropolis.buy_ic.mtr_bound_note"), x + INFO_X, y + 80, INFO_W, 0.85f, 0xE2E8F0, true);
+        drawScaledClipped(matrices, MALocalizationUtil.translatableText("tooltip.metropolis.card.mtr_balance", mtrBalance), x + INFO_X, y + 104, INFO_W, 0.9f, 0xFFE066, true);
+        drawScaledClipped(matrices, MALocalizationUtil.translatableText("gui.metropolis.card_charge.emeralds", emeralds), x + INFO_X, y + 122, INFO_W, 0.9f, 0x86EFAC, true);
 
-        RenderSystem.disableBlend();
+        // Payment method toggle pill
+        boolean hasCard = MtrFareUtil.hasSmartCard(mc.player);
+        boolean effEm = !hasCard || this.payWithEmerald;
+        boolean canAfford = effEm ? (emeralds >= MtrFareUtil.IC_CARD_PRICE) : (mtrBalance >= MtrFareUtil.IC_CARD_PRICE);
+        int px = x + CONFIRM_X;
+        int py = y + PAY_TOGGLE_Y;
+        boolean pHov = hasCard && mouseX >= px && mouseX < px + BTN_W && mouseY >= py && mouseY < py + PAY_TOGGLE_H;
+        int pillBg = !canAfford ? 0xFF991B1B
+                : (!hasCard ? 0xFF475569
+                : (effEm ? (pHov ? 0xFF15803D : 0xFF166534) : (pHov ? 0xFF1D4ED8 : 0xFF1E40AF)));
+        fill(matrices, px, py, px + BTN_W, py + PAY_TOGGLE_H, pillBg);
+        String pKey = !hasCard ? "gui.metropolis.pay.emerald_no_card"
+                : (effEm ? "gui.metropolis.pay.emerald" : "gui.metropolis.pay.mtr");
+        drawScaledClipped(matrices, MALocalizationUtil.translatableText(pKey), px + 2, py + 3, BTN_W - 4, 0.70f, 0xFFFFFF, true);
+
+        // Confirm label
+        Component confirmText = MALocalizationUtil.translatableText("gui.metropolis.common.confirm");
+        this.font.drawShadow(matrices, confirmText, cx + (BTN_W - this.font.width(confirmText)) / 2f, cy + 4, 0xFFFFFF);
+
+        // Payment failed strictly below Confirm button (y=147)
+        if (this.paymentFailed) {
+            Component failText = MALocalizationUtil.translatableText("gui.metropolis.common.payment_failed");
+            float fs = 0.8f;
+            float fw = this.font.width(failText) * fs;
+            matrices.pushPose();
+            matrices.scale(fs, fs, 1f);
+            this.font.draw(matrices, failText, (cx + (BTN_W - fw) / 2f) / fs, (cy + BTN_H + 3) / fs, 0xCC2222);
+            matrices.popPose();
+        }
+
+        // Back label
+        Component backText = MALocalizationUtil.translatableText("gui.metropolis.common.back");
+        this.font.draw(matrices, backText, bx + (BTN_W - this.font.width(backText)) / 2f, by + 4, 0x3F3F3F);
 
         super.render(matrices, mouseX, mouseY, delta);
-
-        if (pressing) {
-            pressed = !lastPressing;
-        } else {
-            pressed = false;
-        }
-        lastPressing = pressing;
-        this.inputToHandle.clear();
-    }
-
-    @Override
-    public void mouseMoved(double mouseX, double mouseY) {
-        super.mouseMoved(mouseX, mouseY);
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        this.pressing = true;
+        if (button == 0) {
+            int x = (this.width - BG_TEXTURE_WIDTH) / 2;
+            int y = (this.height - BG_TEXTURE_HEIGHT) / 2;
+
+            int cx = x + CONFIRM_X;
+            int py = y + PAY_TOGGLE_Y;
+            if (mouseX >= cx && mouseX < cx + BTN_W && mouseY >= py && mouseY < py + PAY_TOGGLE_H) {
+                if (MtrFareUtil.hasSmartCard(Minecraft.getInstance().player)) {
+                    playClickSound();
+                    this.payWithEmerald = !this.payWithEmerald;
+                    this.paymentFailed = false;
+                }
+                return true;
+            }
+            int cy = y + CONFIRM_Y;
+            if (mouseX >= cx && mouseX < cx + BTN_W && mouseY >= cy && mouseY < cy + BTN_H) {
+                playClickSound();
+                this.paymentFailed = false;
+                boolean useEmerald = !MtrFareUtil.hasSmartCard(Minecraft.getInstance().player) || this.payWithEmerald;
+                MetroClientNetwork.confirmBuyIcCard(this.pos, useEmerald);
+                return true;
+            }
+
+            int bx = x + BACK_X;
+            int by = y + BACK_Y;
+            if (mouseX >= bx && mouseX < bx + BTN_W && mouseY >= by && mouseY < by + BTN_H) {
+                playClickSound();
+                this.onClose();
+                return true;
+            }
+        }
         return super.mouseClicked(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        this.pressing = false;
-        return super.mouseReleased(mouseX, mouseY, button);
-    }
-
-    @Override
-    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        try {
-            int value = Integer.parseInt(InputConstants.getKey(keyCode, scanCode).getDisplayName().getString());
-            if (!inputToHandle.contains(value)) {
-                inputToHandle.add(value);
-            }
-            if (!inputToHandle2.contains(value)) {
-                inputToHandle2.add(value);
-            }
-        } catch (NumberFormatException ignored) {}
-
-        return super.keyPressed(keyCode, scanCode, modifiers);
-    }
-
-    @Override
-    public boolean keyReleased(int keyCode, int scanCode, int modifiers) {
-        try {
-            int value = Integer.parseInt(InputConstants.getKey(keyCode, scanCode).getDisplayName().getString());
-            if (inputToHandle.contains(value)) {
-                inputToHandle.remove((Integer) value);
-            }
-            if (inputToHandle2.contains(value)) {
-                inputToHandle2.remove((Integer) value);
-            }
-        } catch (NumberFormatException ignored) {}
-        return super.keyReleased(keyCode, scanCode, modifiers);
     }
 
     @Override
@@ -420,15 +218,7 @@ public class TicketVendorScreenBuyIC extends Screen {
         }
     }
 
-    private int intoTexturePosX(double x) {
-        return (int) (this.width / 2 - BG_TEXTURE_WIDTH / 2 + x);
-    }
-
-    private int intoTexturePosY(double y) {
-        return (int) (this.height / 2 - BG_TEXTURE_HEIGHT / 2 + y);
-    }
-
-    public void playButtonSound(SoundManager soundManager) {
-        soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+    private void playClickSound() {
+        Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
     }
 }

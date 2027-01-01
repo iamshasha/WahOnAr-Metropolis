@@ -1,6 +1,5 @@
 package team.dovecotmc.metropolis.block;
 
-import net.fabricmc.fabric.api.block.v1.FabricBlock;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.util.StringRepresentable;
@@ -14,100 +13,84 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
+@SuppressWarnings("deprecation")
 public class BlockBlindPath extends BlockHorizontalAxis {
     public static final EnumProperty<Shape> SHAPE = EnumProperty.create("shape", Shape.class);
 
-    public BlockBlindPath(Properties properties) {
-        super(properties.noOcclusion().noCollission());
+    public BlockBlindPath(Properties settings) {
+        super(settings.noOcclusion().noCollission());
+        this.registerDefaultState(this.stateDefinition.any().setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.JUNCTION));
     }
 
     @Override
-    public VoxelShape getShape(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos, CollisionContext collisionContext) {
-        if (blockState.getValue(SHAPE).equals(Shape.STRAIGHT))
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        if (state.getValue(SHAPE) == Shape.STRAIGHT) {
             return MetroBlockUtil.getVoxelShapeByDirection(
-                    2, 0, 0,
-                    14, 0.5, 16,
-                    Direction.fromAxisAndDirection(blockState.getValue(AXIS), Direction.AxisDirection.POSITIVE)
+                    2, 0, 0, 14, 0.5, 16,
+                    Direction.fromAxisAndDirection(state.getValue(AXIS), Direction.AxisDirection.POSITIVE)
             );
-
-        return MetroBlockUtil.getVoxelShapeByDirection(
-                0, 0, 0,
-                16, 0.5, 16,
-                Direction.NORTH
-        );
+        }
+        return MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 0.5, 16, Direction.NORTH);
     }
 
     @Override
-    public boolean canSurvive(BlockState blockState, LevelReader levelReader, BlockPos blockPos) {
-        return levelReader.getBlockState(blockPos.below()).getMaterial().isSolid();
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        return level.getBlockState(pos.below()).getMaterial().isSolid();
+    }
+
+    @Nullable
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        return getUpdatedState(ctx.getLevel(), ctx.getClickedPos(), super.getStateForPlacement(ctx));
     }
 
     @Override
-    public @Nullable BlockState getStateForPlacement(BlockPlaceContext blockPlaceContext) {
-        return getUpdatedState(blockPlaceContext.getLevel(), blockPlaceContext.getClickedPos(), super.getStateForPlacement(blockPlaceContext));
-    }
-
-    @Override
-    public void neighborChanged(BlockState state, Level world, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
-        super.neighborChanged(state, world, pos, sourceBlock, sourcePos, notify);
-        BlockState newState = getUpdatedState(world, pos, state);
-
-        if (newState == null)
-            world.destroyBlock(pos, true);
-        else
-            world.setBlockAndUpdate(pos, newState);
+    public void neighborChanged(BlockState state, Level level, BlockPos pos, Block sourceBlock, BlockPos sourcePos, boolean notify) {
+        super.neighborChanged(state, level, pos, sourceBlock, sourcePos, notify);
+        BlockState updated = getUpdatedState(level, pos, state);
+        if (updated == null) {
+            level.destroyBlock(pos, true);
+        } else if (!updated.equals(state)) {
+            level.setBlockAndUpdate(pos, updated);
+        }
     }
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(AXIS).add(SHAPE);
+        builder.add(AXIS, SHAPE);
     }
 
-    public static @Nullable BlockState getUpdatedState(Level level, BlockPos pos, @Nullable BlockState superState) {
-        if (superState == null)
+    public static BlockState getUpdatedState(Level level, BlockPos pos, BlockState state) {
+        if (state == null) return null;
+        if (!level.getBlockState(pos.below()).getMaterial().isSolid()) {
             return null;
+        }
+        BlockState north = level.getBlockState(pos.north());
+        BlockState south = level.getBlockState(pos.south());
+        BlockState west = level.getBlockState(pos.west());
+        BlockState east = level.getBlockState(pos.east());
 
-        if (!level.getBlockState(pos.below()).getMaterial().isSolid())
-            return null;
+        int count = 0;
+        if (isBlindPath(north)) count++;
+        if (isBlindPath(south)) count++;
+        if (isBlindPath(west)) count++;
+        if (isBlindPath(east)) count++;
 
-        BlockState northState = level.getBlockState(pos.north());
-        BlockState southState = level.getBlockState(pos.south());
-        BlockState westState = level.getBlockState(pos.west());
-        BlockState eastState = level.getBlockState(pos.east());
-
-        int amountJunction = 0;
-
-        if (isBlindPath(northState))
-            amountJunction++;
-        if (isBlindPath(southState))
-            amountJunction++;
-        if (isBlindPath(westState))
-            amountJunction++;
-        if (isBlindPath(eastState))
-            amountJunction++;
-
-        switch (amountJunction) {
-            case 0, 1, 3, 4 -> superState = superState.setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.JUNCTION);
-            case 2 -> {
-                if (isBlindPath(northState) && isBlindPath(southState)) {
-                    superState = superState.setValue(AXIS, Direction.Axis.Z).setValue(SHAPE, Shape.STRAIGHT);
-                } else if (isBlindPath(westState) && isBlindPath(eastState)) {
-                    superState = superState.setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.STRAIGHT);
-                } else {
-                    superState = superState.setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.JUNCTION);
-                }
+        if (count == 2) {
+            if (isBlindPath(north) && isBlindPath(south)) {
+                return state.setValue(AXIS, Direction.Axis.Z).setValue(SHAPE, Shape.STRAIGHT);
+            } else if (isBlindPath(west) && isBlindPath(east)) {
+                return state.setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.STRAIGHT);
             }
         }
-
-        return superState;
+        return state.setValue(AXIS, Direction.Axis.X).setValue(SHAPE, Shape.JUNCTION);
     }
 
-    public static boolean isBlindPath(BlockState blockState) {
-        return blockState.getBlock() instanceof BlockBlindPath;
+    public static boolean isBlindPath(BlockState state) {
+        return state.getBlock() instanceof BlockBlindPath;
     }
 
     public enum Shape implements StringRepresentable {
@@ -121,8 +104,8 @@ public class BlockBlindPath extends BlockHorizontalAxis {
         }
 
         @Override
-        public @NotNull String getSerializedName() {
-            return name;
+        public String getSerializedName() {
+            return this.name;
         }
     }
 }

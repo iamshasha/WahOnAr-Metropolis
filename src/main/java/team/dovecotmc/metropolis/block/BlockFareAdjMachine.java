@@ -1,12 +1,5 @@
 package team.dovecotmc.metropolis.block;
 
-import mtr.data.Station;
-import net.minecraft.nbt.CompoundTag;
-import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
-import team.dovecotmc.metropolis.fare.MtrFare;
-import team.dovecotmc.metropolis.item.ItemTicket;
-import team.dovecotmc.metropolis.util.MtrStationUtil;
-
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,7 +28,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.block.entity.BlockEntityFareAdj;
 import team.dovecotmc.metropolis.block.entity.MetroBlockEntities;
-import team.dovecotmc.metropolis.item.MetroItems;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.network.MetroServerNetwork;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
@@ -68,7 +61,7 @@ public class BlockFareAdjMachine extends HorizontalDirectionalBlock implements E
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING);
-        return MetroBlockUtil.getVoxelShapeByDirection(0.0, 0.0, 4.0, 16.0 , 16.0, 16.0, facing);
+        return MetroBlockUtil.getVoxelShapeByDirection(0.0, 0.0, 4.0, 16.0, 16.0, 16.0, facing);
     }
 
     @Override
@@ -90,48 +83,26 @@ public class BlockFareAdjMachine extends HorizontalDirectionalBlock implements E
     public InteractionResult use(BlockState state, Level world, BlockPos pos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
         if (!world.isClientSide) {
             BlockEntityFareAdj blockEntity = world.getBlockEntity(pos, MetroBlockEntities.FARE_ADJ_BLOCK_ENTITY).orElse(null);
+            ServerPlayer serverPlayer = (ServerPlayer) player;
 
             if (blockEntity != null && !blockEntity.getItem(0).isEmpty()) {
+                if (!hasInventorySpace(serverPlayer.getInventory(), blockEntity.getItem(0))) {
+                    serverPlayer.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.inventory_full"), true);
+                    return InteractionResult.SUCCESS;
+                }
                 world.playSound(null, pos, SoundEvents.WOOL_BREAK, SoundSource.BLOCKS, 1f, 1f);
-                ServerPlayer serverPlayer = (ServerPlayer) player;
-                serverPlayer.getInventory().placeItemBackInInventory(blockEntity.getItem(0));
+                serverPlayer.getInventory().add(blockEntity.getItem(0));
                 blockEntity.removeItemNoUpdate(0);
                 serverPlayer.connection.send(blockEntity.getUpdatePacket());
                 MetroServerNetwork.removeInventoryItem(0, pos, serverPlayer);
-            } else if (blockEntity != null && player.getItemInHand(InteractionHand.MAIN_HAND).getItem() instanceof ItemTicket) {
-                adjustTicket(world, pos, player, player.getItemInHand(InteractionHand.MAIN_HAND));
             } else if (blockEntity != null) {
-                MetroServerNetwork.openFareAdjustmentScreen(pos, (ServerPlayer) player);
+                blockEntity.removeItemNoUpdate(1);
+                MetroServerNetwork.removeInventoryItem(1, pos, serverPlayer);
+                MetroServerNetwork.sendFareSync(serverPlayer);
+                MetroServerNetwork.openFareAdjustmentScreen(pos, serverPlayer);
             }
         }
         return InteractionResult.SUCCESS;
-    }
-
-    /** Tops a stamped ticket up to the fare from here, paying the difference from the MTR balance. */
-    private static void adjustTicket(Level world, BlockPos pos, Player player, ItemStack stack) {
-        CompoundTag nbt = stack.getTag();
-        Station station = MtrStationUtil.getStationByPos(pos, world);
-        if (station == null) {
-            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.turnstile_error"), true);
-            return;
-        }
-        if (nbt == null || !nbt.contains(ItemTicket.ENTERED_ZONE)) {
-            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.not_entered"), true);
-            return;
-        }
-        int fare = MtrFare.ticketFare(world, nbt, station);
-        int shortfall = fare - MtrFare.ticketValue(nbt);
-        if (shortfall <= 0) {
-            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.covered", fare), true);
-            return;
-        }
-        if (!MtrFare.spend(world, player, shortfall)) {
-            player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.not_enough_mtr_balance", shortfall, MtrFare.getBalance(world, player)), true);
-            return;
-        }
-        MtrFare.setTicketValue(nbt, fare);
-        world.playSound(null, pos, SoundEvents.EXPERIENCE_ORB_PICKUP, SoundSource.BLOCKS, 1f, 1f);
-        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.fare_adj.adjusted", shortfall, MtrFare.getBalance(world, player)), true);
     }
 
     @Override
@@ -143,5 +114,22 @@ public class BlockFareAdjMachine extends HorizontalDirectionalBlock implements E
     @Override
     public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
         return new BlockEntityFareAdj(pos, state);
+    }
+
+    private static boolean hasInventorySpace(net.minecraft.world.entity.player.Inventory inv, ItemStack stack) {
+        if (stack.isEmpty()) return true;
+        if (inv.getFreeSlot() != -1) return true;
+        if (!stack.isStackable()) return false;
+        int remaining = stack.getCount();
+        for (ItemStack slot : inv.items) {
+            if (!slot.isEmpty() && ItemStack.isSameItemSameTags(slot, stack)) {
+                int space = Math.min(inv.getMaxStackSize(), slot.getMaxStackSize()) - slot.getCount();
+                if (space > 0) {
+                    remaining -= space;
+                    if (remaining <= 0) return true;
+                }
+            }
+        }
+        return false;
     }
 }

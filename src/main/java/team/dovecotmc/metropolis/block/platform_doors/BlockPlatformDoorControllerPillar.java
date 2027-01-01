@@ -10,6 +10,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.BlockEntity;
@@ -18,64 +19,50 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.material.Fluids;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
+@SuppressWarnings("deprecation")
 public class BlockPlatformDoorControllerPillar extends AbstractPlatformDoorController {
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
 
-    public BlockPlatformDoorControllerPillar(Properties properties) {
-        super(properties);
-}
+    public BlockPlatformDoorControllerPillar(Properties settings) {
+        super(settings);
+    }
 
     @Override
-    public VoxelShape getShape(BlockState blockState, BlockGetter blockGetter, BlockPos blockPos, CollisionContext collisionContext) {
-        Direction facing = blockState.getValue(FACING);
-        if (blockState.getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
-            return MetroBlockUtil.getVoxelShapeByDirection(
-                    5, 0, 5,
-                    11, 23, 11,
-                    facing
-            );
-        } else {
-            return MetroBlockUtil.getVoxelShapeByDirection(
-                    5, -16, 5,
-                    11, 7, 11,
-                    facing
-            );
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
+        Direction facing = state.getValue(FACING);
+        if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
+            return MetroBlockUtil.getVoxelShapeByDirection(5, 0, 5, 11, 23, 11, facing);
         }
+        return MetroBlockUtil.getVoxelShapeByDirection(5, -16, 5, 11, 7, 11, facing);
     }
 
     @Override
-    public InteractionResult use(BlockState blockState, Level level, BlockPos blockPos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
-        boolean upper = blockState.getValue(HALF).equals(DoubleBlockHalf.UPPER);
-
-        if (upper && !(level.getBlockState(blockPos.below()).getBlock() instanceof BlockPlatformDoorControllerPillar))
-            return InteractionResult.SUCCESS;
-
-        return super.use(blockState, level, upper ? blockPos.below() : blockPos, player, interactionHand, blockHitResult);
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (state.getValue(HALF) == DoubleBlockHalf.UPPER && level.getBlockState(pos.below()).is(this)) {
+            return super.use(level.getBlockState(pos.below()), level, pos.below(), player, hand, hit);
+        }
+        return super.use(state, level, pos, player, hand, hit);
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos blockPos, BlockState blockState, @Nullable LivingEntity livingEntity, ItemStack itemStack) {
-        level.setBlockAndUpdate(blockPos.above(), blockState.setValue(HALF, DoubleBlockHalf.UPPER));
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), 3);
     }
 
+    @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        BlockState state = super.getStateForPlacement(ctx);
-
-        if (state == null)
-            return null;
-
-        BlockPos blockPos = ctx.getClickedPos();
+        BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
-        if (blockPos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(blockPos.above()).canBeReplaced(ctx)) {
-            return state.setValue(HALF, DoubleBlockHalf.LOWER);
+        if (pos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(pos.above()).canBeReplaced(ctx)) {
+            BlockState base = super.getStateForPlacement(ctx);
+            return base != null ? base.setValue(HALF, DoubleBlockHalf.LOWER) : null;
         }
         return null;
     }
@@ -87,33 +74,36 @@ public class BlockPlatformDoorControllerPillar extends AbstractPlatformDoorContr
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos blockPos, BlockState blockState, Player player) {
-        if (!level.isClientSide && player.isCreative()) {
-            preventCreativeDropFromBottomPart(level, blockPos, blockState, player);
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide()) {
+            DoubleBlockHalf half = state.getValue(HALF);
+            BlockPos otherPos = half == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+            BlockState otherState = level.getBlockState(otherPos);
+            if (otherState.is(this) && otherState.getValue(HALF) != half) {
+                level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), 35);
+                level.levelEvent(player, 2001, otherPos, Block.getId(otherState));
+            }
         }
-        if (blockState.getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
-            if (level.getBlockState(blockPos.above()).getBlock() instanceof BlockPlatformDoorControllerPillar && level.getBlockState(blockPos.above()).getValue(HALF).equals(DoubleBlockHalf.UPPER))
-                level.destroyBlock(blockPos.above(), false);
+        super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Nullable
+    @Override
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        if (state.getValue(HALF) == DoubleBlockHalf.LOWER) {
+            return super.newBlockEntity(pos, state);
         }
-        super.playerWillDestroy(level, blockPos, blockState, player);
+        return null;
     }
 
     @Override
-    public @Nullable BlockEntity newBlockEntity(BlockPos blockPos, BlockState blockState) {
-        if (blockState.getValue(HALF).equals(DoubleBlockHalf.UPPER))
-            return null;
-
-        return super.newBlockEntity(blockPos, blockState);
-    }
-
-    protected static void preventCreativeDropFromBottomPart(Level level, BlockPos blockPos, BlockState blockState, Player player) {
-        BlockPos blockPos2;
-        BlockState blockState2;
-        DoubleBlockHalf doubleBlockHalf = blockState.getValue(HALF);
-        if (doubleBlockHalf == DoubleBlockHalf.UPPER && (blockState2 = level.getBlockState(blockPos2 = blockPos.below())).is(blockState.getBlock()) && blockState2.getValue(HALF) == DoubleBlockHalf.LOWER) {
-            BlockState blockState3 = blockState2.getFluidState().is(Fluids.WATER) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
-            level.setBlock(blockPos2, blockState3, 35);
-            level.levelEvent(player, 2001, blockPos2, Block.getId(blockState2));
+    public BlockState updateShape(BlockState state, Direction dir, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        DoubleBlockHalf half = state.getValue(HALF);
+        if (dir.getAxis() == Direction.Axis.Y && (half == DoubleBlockHalf.LOWER) == (dir == Direction.UP)) {
+            if (!neighborState.is(this) || neighborState.getValue(HALF) == half) {
+                return Blocks.AIR.defaultBlockState();
+            }
         }
+        return super.updateShape(state, dir, neighborState, level, pos, neighborPos);
     }
 }

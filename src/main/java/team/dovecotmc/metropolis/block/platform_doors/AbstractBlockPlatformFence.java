@@ -11,26 +11,29 @@ import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.DyeItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.core.Direction;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.LevelAccessor;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.block.state.properties.IntegerProperty;
-import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
+import team.dovecotmc.metropolis.block.interfaces.IBlockPlatform;
 
-public abstract class AbstractBlockPlatformFence extends HorizontalDirectionalBlock {
+@SuppressWarnings("deprecation")
+public abstract class AbstractBlockPlatformFence extends HorizontalDirectionalBlock implements IBlockPlatform {
     public static final EnumProperty<DoubleBlockHalf> HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
     private final DyeColor color;
 
-    public AbstractBlockPlatformFence(Properties properties, DyeColor color) {
-        // 1.19.4 sets the map colour when the properties are made, so MetroBlocks passes the dye there.
-        super(properties);
+    public AbstractBlockPlatformFence(Properties settings, DyeColor color) {
+        super(settings.color(color.getMaterialColor()));
         this.color = color;
     }
 
@@ -38,63 +41,77 @@ public abstract class AbstractBlockPlatformFence extends HorizontalDirectionalBl
         return color;
     }
 
-    public @NotNull BlockState getTintedBlockState(BlockState oldState, DyeColor dyeColor) {
-        return oldState;
+    public BlockState getTintedBlockState(BlockState original, DyeColor color) {
+        return original;
     }
 
     @Override
-    public @NotNull InteractionResult use(BlockState blockState, Level level, BlockPos blockPos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
-        if (blockState.getValue(HALF).equals(DoubleBlockHalf.UPPER) && level.getBlockState(blockPos.below()).getBlock().equals(blockState.getBlock()))
-            return use(level.getBlockState(blockPos.below()), level, blockPos.below(), player, interactionHand, new BlockHitResult(blockHitResult.getLocation().add(0, -1, 0), blockHitResult.getDirection(), blockHitResult.getBlockPos().below(), blockHitResult.isInside()));
-
-        ItemStack itemStack = player.getItemInHand(InteractionHand.MAIN_HAND);
-        if (itemStack.getItem() instanceof DyeItem dyeItem) {
-            BlockState newState = getTintedBlockState(blockState, dyeItem.getDyeColor());
-
-            if (newState.getBlock().equals(blockState.getBlock()))
-                return InteractionResult.FAIL;
-
-            level.setBlockAndUpdate(blockPos, newState.setValue(HALF, DoubleBlockHalf.LOWER));
-            level.setBlockAndUpdate(blockPos.above(), newState.setValue(HALF, DoubleBlockHalf.UPPER));
-
-            if (!level.isClientSide()) {
-                level.playSound(null, blockPos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
-
-                if (!player.isCreative()) {
-                    itemStack.setCount(itemStack.getCount() - 1);
-                    player.setItemInHand(InteractionHand.MAIN_HAND, itemStack);
-                }
-            }
-
-            return InteractionResult.SUCCESS;
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (state.getValue(HALF) == DoubleBlockHalf.UPPER && level.getBlockState(pos.below()).getBlock().equals(state.getBlock())) {
+            return this.use(
+                    level.getBlockState(pos.below()),
+                    level,
+                    pos.below(),
+                    player,
+                    hand,
+                    new BlockHitResult(hit.getLocation().add(0, -1, 0), hit.getDirection(), hit.getBlockPos().below(), hit.isInside())
+            );
         }
 
+        ItemStack stack = player.getItemInHand(InteractionHand.MAIN_HAND);
+        if (stack.getItem() instanceof DyeItem dye) {
+            BlockState tinted = getTintedBlockState(state, dye.getDyeColor());
+            if (tinted.getBlock().equals(state.getBlock())) {
+                return InteractionResult.CONSUME;
+            }
+            level.setBlockAndUpdate(pos, tinted.setValue(HALF, DoubleBlockHalf.LOWER));
+            if (level.getBlockState(pos.above()).is(state.getBlock())) {
+                level.setBlockAndUpdate(pos.above(), tinted.setValue(HALF, DoubleBlockHalf.UPPER));
+            }
+            if (!level.isClientSide()) {
+                level.playSound(null, pos, SoundEvents.DYE_USE, SoundSource.BLOCKS, 1.0f, 1.0f);
+                if (!player.isCreative()) {
+                    stack.shrink(1);
+                }
+            }
+            return InteractionResult.SUCCESS;
+        }
         return InteractionResult.PASS;
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos blockPos, BlockState blockState, @Nullable LivingEntity livingEntity, ItemStack itemStack) {
-        level.setBlockAndUpdate(blockPos.above(), blockState.setValue(HALF, DoubleBlockHalf.UPPER));
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+        level.setBlock(pos.above(), state.setValue(HALF, DoubleBlockHalf.UPPER), 3);
     }
 
     @Override
-    public void playerWillDestroy(Level level, BlockPos blockPos, BlockState blockState, Player player) {
-        if (!level.isClientSide && player.isCreative()) {
-            preventCreativeDropFromBottomPart(level, blockPos, blockState, player);
+    public void playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide()) {
+            if (player.isCreative()) {
+                preventCreativeDropFromBottomPart(level, pos, state, player);
+            } else {
+                DoubleBlockHalf half = state.getValue(HALF);
+                BlockPos otherPos = half == DoubleBlockHalf.LOWER ? pos.above() : pos.below();
+                BlockState otherState = level.getBlockState(otherPos);
+                if (otherState.is(this) && otherState.getValue(HALF) != half) {
+                    level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), 35);
+                    level.levelEvent(player, 2001, otherPos, Block.getId(otherState));
+                }
+            }
         }
-        if (blockState.getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
-            if (level.getBlockState(blockPos.above()).getBlock() instanceof AbstractBlockPlatformFence && level.getBlockState(blockPos.above()).getValue(HALF).equals(DoubleBlockHalf.UPPER))
-                level.destroyBlock(blockPos.above(), false);
-        }
-        super.playerWillDestroy(level, blockPos, blockState, player);
+        super.playerWillDestroy(level, pos, state, player);
     }
 
+    @Nullable
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        BlockPos blockPos = ctx.getClickedPos();
+        BlockPos pos = ctx.getClickedPos();
         Level level = ctx.getLevel();
-        if (blockPos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(blockPos.above()).canBeReplaced(ctx)) {
-            return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite()).setValue(HALF, DoubleBlockHalf.LOWER);
+        if (pos.getY() < level.getMaxBuildHeight() - 1 && level.getBlockState(pos.above()).canBeReplaced(ctx)) {
+            return this.defaultBlockState()
+                    .setValue(FACING, ctx.getHorizontalDirection().getOpposite())
+                    .setValue(HALF, DoubleBlockHalf.LOWER);
         }
         return null;
     }
@@ -104,14 +121,29 @@ public abstract class AbstractBlockPlatformFence extends HorizontalDirectionalBl
         builder.add(FACING, HALF);
     }
 
-    protected static void preventCreativeDropFromBottomPart(Level level, BlockPos blockPos, BlockState blockState, Player player) {
-        BlockPos blockPos2;
-        BlockState blockState2;
-        DoubleBlockHalf doubleBlockHalf = blockState.getValue(HALF);
-        if (doubleBlockHalf == DoubleBlockHalf.UPPER && (blockState2 = level.getBlockState(blockPos2 = blockPos.below())).is(blockState.getBlock()) && blockState2.getValue(HALF) == DoubleBlockHalf.LOWER) {
-            BlockState blockState3 = blockState2.getFluidState().is(Fluids.WATER) ? Blocks.WATER.defaultBlockState() : Blocks.AIR.defaultBlockState();
-            level.setBlock(blockPos2, blockState3, 35);
-            level.levelEvent(player, 2001, blockPos2, Block.getId(blockState2));
+    protected static void preventCreativeDropFromBottomPart(Level level, BlockPos pos, BlockState state, Player player) {
+        DoubleBlockHalf half = state.getValue(HALF);
+        BlockPos otherPos = half == DoubleBlockHalf.UPPER ? pos.below() : pos.above();
+        BlockState otherState = level.getBlockState(otherPos);
+        if (otherState.is(state.getBlock()) && otherState.getValue(HALF) != half) {
+            level.setBlock(otherPos, Blocks.AIR.defaultBlockState(), 35);
+            level.levelEvent(player, 2001, otherPos, Block.getId(otherState));
         }
+    }
+
+    @Override
+    public PushReaction getPistonPushReaction(BlockState state) {
+        return PushReaction.BLOCK;
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, Direction dir, BlockState neighborState, LevelAccessor level, BlockPos pos, BlockPos neighborPos) {
+        DoubleBlockHalf half = state.getValue(HALF);
+        if (dir.getAxis() == Direction.Axis.Y && (half == DoubleBlockHalf.LOWER) == (dir == Direction.UP)) {
+            if (!(neighborState.getBlock() instanceof AbstractBlockPlatformFence) || neighborState.getValue(HALF) == half) {
+                return Blocks.AIR.defaultBlockState();
+            }
+        }
+        return super.updateShape(state, dir, neighborState, level, pos, neighborPos);
     }
 }

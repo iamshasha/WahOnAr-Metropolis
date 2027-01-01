@@ -11,24 +11,24 @@ import org.jetbrains.annotations.Nullable;
 
 public class BlockEntityPlatformDoorController extends BlockEntity {
     public boolean openState = false;
-    public long lastToggleTime = 0;
+    public long lastToggleTime = -100L;
 
-    public BlockEntityPlatformDoorController(BlockPos blockPos, BlockState blockState) {
-        super(MetroBlockEntities.PLATFORM_DOOR_CONTROLLER_BLOCK_ENTITY, blockPos, blockState);
+    public BlockEntityPlatformDoorController(BlockPos pos, BlockState state) {
+        super(MetroBlockEntities.PLATFORM_DOOR_CONTROLLER_BLOCK_ENTITY, pos, state);
     }
 
     @Override
-    public void load(CompoundTag compoundTag) {
-        super.load(compoundTag);
-        openState = compoundTag.getBoolean("open_state");
-        lastToggleTime = compoundTag.getLong("last_toggle_time");
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        this.openState = tag.getBoolean("open_state");
+        this.lastToggleTime = tag.getLong("last_toggle_time");
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compoundTag) {
-        super.saveAdditional(compoundTag);
-        compoundTag.putBoolean("open_state", openState);
-        compoundTag.putLong("last_toggle_time", lastToggleTime);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        tag.putBoolean("open_state", this.openState);
+        tag.putLong("last_toggle_time", this.lastToggleTime);
     }
 
     @Nullable

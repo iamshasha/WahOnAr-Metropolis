@@ -5,7 +5,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import team.dovecotmc.metropolis.Metropolis;
-import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.item.ItemTicket;
 import team.dovecotmc.metropolis.item.MetroItems;
@@ -184,9 +183,12 @@ public class TicketVendorScreen3 extends Screen {
         if (continueHovering && pressed) {
             playButtonSound(Minecraft.getInstance().getSoundManager());
 
+            ItemStack ticketStack = new ItemStack(MetroItems.ITEM_SINGLE_TRIP_TICKET);
+            CompoundTag nbt = ticketStack.getOrCreateTag();
             int cost = Integer.parseInt(value);
+            nbt.putInt(ItemTicket.BALANCE, cost);
 
-            if (this.minecraft != null && cost > 0) {
+            if (this.minecraft != null) {
                 this.minecraft.setScreen(new TicketVendorPaymentScreen(
                         pos,
                         new TicketVendorPaymentData(
@@ -194,10 +196,10 @@ public class TicketVendorScreen3 extends Screen {
                                 cost,
                                 new Component[] {
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.title"),
-                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", cost).getString()),
+                                        MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.ticket_value", cost),
                                         MALocalizationUtil.translatableText("gui.metropolis.ticket_vendor_payment.single_trip.amount", 1),
                                 },
-                                VendorRequest.SINGLE_TRIP_VALUE, cost, 0
+                                ticketStack
                         ),
                         this
                 ));

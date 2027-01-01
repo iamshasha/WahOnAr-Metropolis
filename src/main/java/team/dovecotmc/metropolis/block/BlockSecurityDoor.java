@@ -5,6 +5,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.RandomSource;
@@ -12,6 +14,7 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -45,7 +48,6 @@ import team.dovecotmc.metropolis.util.MtrSoundUtil;
 public class BlockSecurityDoor extends HorizontalDirectionalBlock {
     public static final EnumProperty<DoubleBlockHalf> HALF;
     public static final BooleanProperty OPEN;
-//    public static final EnumProperty<Direction.Axis> AXIS;
 
     public BlockSecurityDoor() {
         super(Properties.of(Material.METAL, DyeColor.LIGHT_GRAY).strength(6.0f).noOcclusion());
@@ -62,43 +64,51 @@ public class BlockSecurityDoor extends HorizontalDirectionalBlock {
         return world.getBlockState(pos.above()).isAir();
     }
 
+    @Nullable
+    private static Component findContrabandName(Player player) {
+        for (ItemStack stack : player.getInventory().items) {
+            if (stack.isEmpty()) continue;
+            if (stack.hasTag()) {
+                CompoundTag nbt = stack.getOrCreateTag();
+                if (nbt.contains("BlockEntityTag", CompoundTag.TAG_COMPOUND)) {
+                    CompoundTag blockNbt = nbt.getCompound("BlockEntityTag");
+                    if (blockNbt.contains("Items", CompoundTag.TAG_LIST)) {
+                        ListTag itemsList = blockNbt.getList("Items", Tag.TAG_COMPOUND);
+                        for (Tag itemNbtRaw : itemsList) {
+                            if (itemNbtRaw instanceof CompoundTag itemNbt && itemNbt.contains("id", Tag.TAG_STRING)) {
+                                String rawId = itemNbt.getString("id");
+                                if (Metropolis.config.dangerItems.contains(rawId)) {
+                                    ResourceLocation rl = ResourceLocation.tryParse(rawId);
+                                    if (rl != null && BuiltInRegistries.ITEM.containsKey(rl)) {
+                                        Item item = BuiltInRegistries.ITEM.get(rl);
+                                        return item.getDescription();
+                                    }
+                                    return Component.literal(rawId);
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            String itemId = BuiltInRegistries.ITEM.getKey(stack.getItem()).toString();
+            if (Metropolis.config.dangerItems.contains(itemId)) {
+                return stack.getHoverName();
+            }
+        }
+        return null;
+    }
+
     @Override
     public void entityInside(BlockState state, Level world, BlockPos pos, Entity entity) {
         if (!world.isClientSide()) {
             if (state.getValue(HALF).equals(DoubleBlockHalf.LOWER) && !state.getValue(OPEN)) {
                 if (entity instanceof Player player) {
-                    boolean open = true;
-
-                    // Block with inventory
-                    for (ItemStack stack : player.getInventory().items) {
-                        if (stack.hasTag()) {
-                            CompoundTag nbt = stack.getOrCreateTag();
-                            if (nbt.contains("BlockEntityTag", CompoundTag.TAG_COMPOUND)) {
-                                CompoundTag blockNbt = nbt.getCompound("BlockEntityTag");
-                                if (blockNbt.contains("Items", CompoundTag.TAG_LIST)) {
-                                    ListTag itemsList = blockNbt.getList("Items", Tag.TAG_COMPOUND);
-                                    for (Tag itemNbtRaw : itemsList) {
-                                        if (itemNbtRaw instanceof CompoundTag itemNbt) {
-                                            if (itemNbt.contains("id", Tag.TAG_STRING)) {
-                                                if (Metropolis.config.dangerItems.contains(itemNbt.getString("id"))) {
-                                                    open = false;
-                                                    break;
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        if (Metropolis.config.dangerItems.contains(BuiltInRegistries.ITEM.getKey(stack.getItem()).toString())) {
-                            open = false;
-                            break;
-                        }
-                    }
+                    Component contraband = findContrabandName(player);
+                    boolean open = (contraband == null);
                     if (open) {
                         world.playSound(null, pos, MtrSoundUtil.TICKET_BARRIER_CONCESSIONARY, SoundSource.BLOCKS, 1f, 1f);
                     } else {
-                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.has_danger_item"), true);
+                        player.displayClientMessage(MALocalizationUtil.translatableText("info.metropolis.has_danger_item_named", contraband), true);
                     }
                     world.setBlockAndUpdate(pos, state.setValue(OPEN, open));
                     world.scheduleTick(pos, state.getBlock(), 20);
@@ -111,11 +121,11 @@ public class BlockSecurityDoor extends HorizontalDirectionalBlock {
     public void destroy(LevelAccessor world, BlockPos pos, BlockState state) {
         super.destroy(world, pos, state);
         if (state.getValue(HALF).equals(DoubleBlockHalf.UPPER)) {
-            if (world.getBlockState(pos.below()).getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
+            if (world.getBlockState(pos.below()).hasProperty(HALF) && world.getBlockState(pos.below()).getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
                 world.destroyBlock(pos.below(), false);
             }
         } else if (state.getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
-            if (world.getBlockState(pos.above()).getValue(HALF).equals(DoubleBlockHalf.UPPER)) {
+            if (world.getBlockState(pos.above()).hasProperty(HALF) && world.getBlockState(pos.above()).getValue(HALF).equals(DoubleBlockHalf.UPPER)) {
                 world.destroyBlock(pos.above(), false);
             }
         }
@@ -147,7 +157,7 @@ public class BlockSecurityDoor extends HorizontalDirectionalBlock {
                     state.getValue(FACING)
             )), MetroBlockUtil.getVoxelShapeByDirection(
                     0, 15, 0,
-                    16, 19, 16,
+                    16, 16, 16,
                     state.getValue(FACING)
             ));
         } else if (state.getValue(HALF).equals(DoubleBlockHalf.LOWER)) {
@@ -167,16 +177,12 @@ public class BlockSecurityDoor extends HorizontalDirectionalBlock {
 
     @Override
     public VoxelShape getCollisionShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
-        VoxelShape shape = super.getCollisionShape(state, world, pos, context);
-        if (state.getValue(HALF).equals(DoubleBlockHalf.LOWER) && !state.getValue(OPEN)) {
-            return state.getValue(OPEN) ?
-                    shape :
-                    Shapes.or(
-                            shape,
-                            MetroBlockUtil.getVoxelShapeByDirection(0, 0, 9, 16, 24, 11, state.getValue(FACING))
-                    );
-        }
-        return shape;
+        return getShape(state, world, pos, context);
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
+        world.setBlockAndUpdate(pos, state.setValue(OPEN, false));
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
@@ -185,17 +191,13 @@ public class BlockSecurityDoor extends HorizontalDirectionalBlock {
 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
-        builder.add(FACING).add(HALF).add(OPEN);
-    }
-
-    @Override
-    public void tick(BlockState state, ServerLevel world, BlockPos pos, RandomSource random) {
-        world.setBlockAndUpdate(pos, state.setValue(OPEN, false));
+        builder.add(FACING);
+        builder.add(HALF);
+        builder.add(OPEN);
     }
 
     static {
         HALF = BlockStateProperties.DOUBLE_BLOCK_HALF;
         OPEN = BooleanProperty.create("open");
-//        AXIS = EnumProperty.of("axis", Direction.Axis.class);
     }
 }

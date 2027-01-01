@@ -1,7 +1,0 @@
-{
-	"parent": "metropolis:base/turnstile",
-	"textures": {
-		"0": "metropolis:block/turnstile_id",
-		"particle": "metropolis:block/turnstile_id"
-	}
-}

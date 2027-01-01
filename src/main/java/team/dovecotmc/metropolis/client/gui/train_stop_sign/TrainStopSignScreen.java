@@ -1,148 +1,103 @@
 package team.dovecotmc.metropolis.client.gui.train_stop_sign;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.Minecraft;
-import team.dovecotmc.metropolis.client.gui.base.GuiCanvas;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.gui.screens.inventory.FurnaceScreen;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.client.sounds.SoundManager;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
-import team.dovecotmc.metropolis.client.network.MetroClientNetworking;
+import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
 
 public class TrainStopSignScreen extends Screen {
-    public static final ResourceLocation ATLAS = new ResourceLocation("metropolis", "textures/block/sign/train_stop_sign/gui.png");
-    public static final int ATLAS_WIDTH = 64;
-    public static final int ATLAS_HEIGHT = 64;
-    public static final int BG_WIDTH = 128;
-    public static final int BG_HEIGHT = 128;
-
+    public static final ResourceLocation ATLAS = new ResourceLocation(Metropolis.MOD_ID, "textures/block/sign/train_stop_sign/gui.png");
+    private static final int ARROW_W = 32;
+    private static final int ARROW_H = 24;
     private int index;
     private final BlockPos blockPos;
 
-    protected double mouseX = 0;
-    protected double mouseY = 0;
-    protected boolean pressing = true;
-    private boolean lastPressing = true;
-    protected boolean pressed = false;
-
     public TrainStopSignScreen(int index, BlockPos blockPos) {
         super(Component.translatable("screen.metropolis.train_stop_sign"));
-        this.index = index;
+        this.index = Math.floorMod(index, 33);
         this.blockPos = blockPos;
     }
 
+    private int getUpX() { return this.width / 2 - ARROW_W / 2; }
+    private int getUpY() { return this.height / 2 - ARROW_H / 2 - 84; }
+    private int getDownX() { return this.width / 2 - ARROW_W / 2; }
+    private int getDownY() { return this.height / 2 - ARROW_H / 2 + 84; }
+
     @Override
     public void render(PoseStack poseStack, int mouseX, int mouseY, float delta) {
-        GuiCanvas guiGraphics = new GuiCanvas(poseStack);
-        renderBackground(poseStack);
+        this.renderBackground(poseStack);
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+        RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
 
-        guiGraphics.blit(
-                ATLAS,
-                guiGraphics.guiWidth() / 2 - BG_WIDTH / 2, guiGraphics.guiHeight() / 2 - BG_HEIGHT / 2,
-                BG_WIDTH, BG_HEIGHT,
-                0, 0,
-                32, 32,
-                ATLAS_WIDTH, ATLAS_HEIGHT
-        );
+        RenderSystem.setShaderTexture(0, ATLAS);
+        blit(poseStack, this.width / 2 - 64, this.height / 2 - 64, 128, 128, 0.0f, 0.0f, 32, 32, 64, 64);
 
-        // Content
-        if (index == 0) {
-            guiGraphics.blit(
-                    ATLAS,
-                    guiGraphics.guiWidth() / 2 - BG_WIDTH / 2, guiGraphics.guiHeight() / 2 - BG_HEIGHT / 2,
-                    BG_WIDTH, BG_HEIGHT,
-                    0, 32,
-                    32, 32,
-                    ATLAS_WIDTH, ATLAS_HEIGHT
-            );
+        if (this.index == 0) {
+            RenderSystem.setShaderTexture(0, ATLAS);
+            blit(poseStack, this.width / 2 - 64, this.height / 2 - 64, 128, 128, 0.0f, 32.0f, 32, 32, 64, 64);
         } else {
-            int w = 72;
-            int h = 72;
-            guiGraphics.blit(
-                    new ResourceLocation("metropolis", "textures/block/sign/train_stop_sign/numbers/" + index + ".png"),
-                    guiGraphics.guiWidth() / 2 - w / 2, guiGraphics.guiHeight() / 2 - h / 2,
-                    w, h,
-                    0, 0,
-                    9, 9,
-                    9, 9
-            );
+            int nw = 72;
+            int nh = 72;
+            ResourceLocation numTex = new ResourceLocation(Metropolis.MOD_ID, "textures/block/sign/train_stop_sign/numbers/" + this.index + ".png");
+            RenderSystem.setShaderTexture(0, numTex);
+            blit(poseStack, this.width / 2 - nw / 2, this.height / 2 - nh / 2, nw, nh, 0.0f, 0.0f, 9, 9, 9, 9);
         }
 
-        // Buttons
-        int bW = 8 * 4;
-        int bH = 6 * 4;
-        int upX = guiGraphics.guiWidth() / 2 - bW / 2;
-        int upY = guiGraphics.guiHeight() / 2 - bH / 2 - (72 + 12);
-        guiGraphics.blit(
-                ATLAS,
-                upX, upY,
-                bW,  bH,
-                32, 0,
-                8, 6,
-                ATLAS_WIDTH, ATLAS_HEIGHT
-        );
-        if (pressed && mouseX >= upX && mouseY >= upY && mouseX <= upX + bW && mouseY <= upY + bH) {
-            nextIndex();
-            playDownSound(Minecraft.getInstance().getSoundManager());
-        }
-
-        int downX = guiGraphics.guiWidth() / 2 - bW / 2;
-        int downY = guiGraphics.guiHeight() / 2 - bH / 2 + (72 + 12);
-        guiGraphics.blit(
-                ATLAS,
-                downX, downY,
-                bW,  bH,
-                32 + 8, 0,
-                8, 6,
-                ATLAS_WIDTH, ATLAS_HEIGHT
-        );
-        if (pressed && mouseX >= downX && mouseY >= downY && mouseX <= downX + bW && mouseY <= downY + bH) {
-            previousIndex();
-            playDownSound(Minecraft.getInstance().getSoundManager());
-        }
-
-        if (pressing) {
-            pressed = !lastPressing;
-        } else {
-            pressed = false;
-        }
-        lastPressing = pressing;
-    }
-
-    @Override
-    public void mouseMoved(double mouseX, double mouseY) {
-        super.mouseMoved(mouseX, mouseY);
-        this.mouseX = mouseX;
-        this.mouseY = mouseY;
+        RenderSystem.setShaderTexture(0, ATLAS);
+        blit(poseStack, getUpX(), getUpY(), ARROW_W, ARROW_H, 32.0f, 0.0f, 8, 6, 64, 64);
+        blit(poseStack, getDownX(), getDownY(), ARROW_W, ARROW_H, 40.0f, 0.0f, 8, 6, 64, 64);
     }
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        this.pressing = true;
+        if (button == 0) {
+            int upX = getUpX();
+            int upY = getUpY();
+            if (mouseX >= upX && mouseY >= upY && mouseX <= upX + ARROW_W && mouseY <= upY + ARROW_H) {
+                nextIndex();
+                playDownSound(Minecraft.getInstance().getSoundManager());
+                return true;
+            }
+            int downX = getDownX();
+            int downY = getDownY();
+            if (mouseX >= downX && mouseY >= downY && mouseX <= downX + ARROW_W && mouseY <= downY + ARROW_H) {
+                previousIndex();
+                playDownSound(Minecraft.getInstance().getSoundManager());
+                return true;
+            }
+        }
         return super.mouseClicked(mouseX, mouseY, button);
     }
 
     @Override
-    public boolean mouseReleased(double mouseX, double mouseY, int button) {
-        this.pressing = false;
-        return super.mouseReleased(mouseX, mouseY, button);
+    public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
+        if (delta > 0) {
+            nextIndex();
+            playDownSound(Minecraft.getInstance().getSoundManager());
+            return true;
+        } else if (delta < 0) {
+            previousIndex();
+            playDownSound(Minecraft.getInstance().getSoundManager());
+            return true;
+        }
+        return super.mouseScrolled(mouseX, mouseY, delta);
     }
 
     private void nextIndex() {
-        index = (index + 1) % (32 + 1);
+        this.index = (this.index + 1) % 33;
     }
 
     private void previousIndex() {
-        index = index - 1;
-
-        if (index < 0)
-            index += (32 + 1);
-
-        index = index % (32 + 1);
+        this.index = (this.index - 1 + 33) % 33;
     }
 
     @Override
@@ -153,10 +108,12 @@ public class TrainStopSignScreen extends Screen {
     @Override
     public void onClose() {
         super.onClose();
-        MetroClientNetworking.c2sTrainStopSignChanges(index, blockPos);
+        if (Minecraft.getInstance().getConnection() != null) {
+            MetroClientNetwork.sendTrainStopSignChanges(this.index, this.blockPos);
+        }
     }
 
     public void playDownSound(SoundManager soundManager) {
-        soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+        soundManager.play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }
 }

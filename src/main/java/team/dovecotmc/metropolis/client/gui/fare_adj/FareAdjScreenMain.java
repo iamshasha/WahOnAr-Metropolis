@@ -3,12 +3,6 @@ package team.dovecotmc.metropolis.client.gui.fare_adj;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
-import team.dovecotmc.metropolis.Metropolis;
-import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
-
-import java.util.Arrays;
-import java.util.Collections;
-import java.util.List;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -16,6 +10,14 @@ import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvents;
+import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
+import team.dovecotmc.metropolis.menu.CardChargeMenu;
+
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * @author Arrokoth
@@ -27,7 +29,6 @@ public class FareAdjScreenMain extends Screen {
     protected static final int BG_TEXTURE_WIDTH = 256;
     protected static final int BG_TEXTURE_HEIGHT = 196;
 
-    private static final ResourceLocation BUTTON_GRAY_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/fare_adj_main/button_gray.png");
     private static final ResourceLocation BUTTON_GREEN_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/fare_adj_main/button_green.png");
     private static final ResourceLocation BUTTON_GREEN_HOVER_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/fare_adj_main/button_green_hover.png");
     private static final ResourceLocation BUTTON_PURPLE_TEXTURE_ID = new ResourceLocation(Metropolis.MOD_ID, "textures/gui/fare_adj_main/button_purple.png");
@@ -66,7 +67,6 @@ public class FareAdjScreenMain extends Screen {
 
     @Override
     public void render(PoseStack matrices, int mouseX, int mouseY, float delta) {
-        boolean inserted = !this.data.ticketStack.isEmpty();
         this.fillGradient(matrices, 0, 0, this.width, this.height, -1072689136, -804253680);
 
         RenderSystem.assertOnRenderThread();
@@ -85,7 +85,6 @@ public class FareAdjScreenMain extends Screen {
                 BG_TEXTURE_WIDTH, BG_TEXTURE_HEIGHT
         );
 
-        // Title
         MultiBufferSource.BufferSource immediate = MultiBufferSource.immediate(Tesselator.getInstance().getBuilder());
         this.font.drawInBatch8xOutline(
                 title.getVisualOrderText(),
@@ -99,7 +98,6 @@ public class FareAdjScreenMain extends Screen {
         );
         immediate.endBatch();
 
-        // Subtitle
         this.font.draw(
                 matrices,
                 MALocalizationUtil.translatableText("gui.metropolis.fare_adj_main.subtitle"),
@@ -111,34 +109,15 @@ public class FareAdjScreenMain extends Screen {
         int x0 = intoTexturePosX(18);
         int x1 = intoTexturePosX(134);
         int y0 = intoTexturePosY(46);
-        // Four big centered buttons
-        // Purple
-        boolean purpleHovering = this.mouseX >= x0 && this.mouseY >= y0 && this.mouseX <= x0 + BUTTON_BIG_WIDTH && this.mouseY <= y0 + BUTTON_BIG_HEIGHT;
-        if (inserted) {
-            if (purpleHovering) {
-                RenderSystem.setShaderTexture(0, BUTTON_PURPLE_HOVER_TEXTURE_ID);
-            } else {
-                RenderSystem.setShaderTexture(0, BUTTON_PURPLE_TEXTURE_ID);
-            }
-        } else {
-            RenderSystem.setShaderTexture(0, BUTTON_GRAY_TEXTURE_ID);
-        }
-        blit(
-                matrices,
-                x0,
-                y0,
-                0,
-                0,
-                BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT,
-                BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT
-        );
 
-        // Text
+        // Purple: IC Card charge / fare adjustment (always clickable, opens CardChargeMenu)
+        boolean purpleHovering = this.mouseX >= x0 && this.mouseY >= y0 && this.mouseX <= x0 + BUTTON_BIG_WIDTH && this.mouseY <= y0 + BUTTON_BIG_HEIGHT;
+        RenderSystem.setShaderTexture(0, purpleHovering ? BUTTON_PURPLE_HOVER_TEXTURE_ID : BUTTON_PURPLE_TEXTURE_ID);
+        blit(matrices, x0, y0, 0, 0, BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT, BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT);
+
         matrices.pushPose();
-        if (inserted) {
-            if (purpleHovering) {
-                matrices.translate(1, 1, 0);
-            }
+        if (purpleHovering) {
+            matrices.translate(1, 1, 0);
         }
         int i0 = 0;
         List<String> texts = new java.util.ArrayList<>(Arrays.stream(MALocalizationUtil.translatableText("gui.metropolis.fare_adj_main.ic_charge_button_text").getString().split("\n")).toList());
@@ -149,7 +128,7 @@ public class FareAdjScreenMain extends Screen {
                     x0 + (BUTTON_BIG_WIDTH / 2f - font.width(text) / 2f),
                     y0 + (BUTTON_BIG_HEIGHT - 20 - font.lineHeight * i0 - 2 * i0),
                     0xFFFFFF,
-                    inserted ? 0xA9309F : 0xA9A9A9,
+                    0xA9309F,
                     matrices.last().pose(),
                     immediate,
                     15728880
@@ -159,33 +138,14 @@ public class FareAdjScreenMain extends Screen {
         }
         matrices.popPose();
 
-        // Green
+        // Green: Single-trip ticket exit balance adjustment (always clickable, opens CardChargeMenu)
         boolean greenHovering = this.mouseX >= x1 && this.mouseY >= y0 && this.mouseX <= x1 + BUTTON_BIG_WIDTH && this.mouseY <= y0 + BUTTON_BIG_HEIGHT;
-        if (inserted) {
-            if (greenHovering) {
-                RenderSystem.setShaderTexture(0, BUTTON_GREEN_HOVER_TEXTURE_ID);
-            } else {
-                RenderSystem.setShaderTexture(0, BUTTON_GREEN_TEXTURE_ID);
-            }
-        } else {
-            RenderSystem.setShaderTexture(0, BUTTON_GRAY_TEXTURE_ID);
-        }
-        blit(
-                matrices,
-                x1,
-                y0,
-                0,
-                0,
-                BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT,
-                BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT
-        );
+        RenderSystem.setShaderTexture(0, greenHovering ? BUTTON_GREEN_HOVER_TEXTURE_ID : BUTTON_GREEN_TEXTURE_ID);
+        blit(matrices, x1, y0, 0, 0, BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT, BUTTON_BIG_WIDTH, BUTTON_BIG_HEIGHT);
 
-        // Text
         matrices.pushPose();
-        if (inserted) {
-            if (greenHovering) {
-                matrices.translate(1, 1, 0);
-            }
+        if (greenHovering) {
+            matrices.translate(1, 1, 0);
         }
         i0 = 0;
         texts = new java.util.ArrayList<>(Arrays.stream(MALocalizationUtil.translatableText("gui.metropolis.fare_adj_main.ticket_charge_button_text").getString().split("\n")).toList());
@@ -196,7 +156,7 @@ public class FareAdjScreenMain extends Screen {
                     x1 + (BUTTON_BIG_WIDTH / 2f - font.width(text) / 2f),
                     y0 + (BUTTON_BIG_HEIGHT - 20 - font.lineHeight * i0 - 2 * i0),
                     0xFFFFFF,
-                    inserted ? 0x5EA919 : 0xA9A9A9,
+                    0x5EA919,
                     matrices.last().pose(),
                     immediate,
                     15728880
@@ -208,24 +168,11 @@ public class FareAdjScreenMain extends Screen {
 
         int y1 = intoTexturePosY(118);
 
-        // Blue
+        // Blue: No ticket
         boolean blueHovering = this.mouseX >= x0 && this.mouseY >= y1 && this.mouseX <= x0 + BUTTON_WIDE_WIDTH && this.mouseY <= y1 + BUTTON_WIDE_HEIGHT;
-        if (blueHovering) {
-            RenderSystem.setShaderTexture(0, BUTTON_BLUE_HOVER_TEXTURE_ID);
-        } else {
-            RenderSystem.setShaderTexture(0, BUTTON_BLUE_TEXTURE_ID);
-        }
-        blit(
-                matrices,
-                x0,
-                y1,
-                0,
-                0,
-                BUTTON_WIDE_WIDTH, BUTTON_WIDE_HEIGHT,
-                BUTTON_WIDE_WIDTH, BUTTON_WIDE_HEIGHT
-        );
+        RenderSystem.setShaderTexture(0, blueHovering ? BUTTON_BLUE_HOVER_TEXTURE_ID : BUTTON_BLUE_TEXTURE_ID);
+        blit(matrices, x0, y1, 0, 0, BUTTON_WIDE_WIDTH, BUTTON_WIDE_HEIGHT, BUTTON_WIDE_WIDTH, BUTTON_WIDE_HEIGHT);
 
-        // Text
         matrices.pushPose();
         if (blueHovering) {
             matrices.translate(1, 1, 0);
@@ -251,20 +198,16 @@ public class FareAdjScreenMain extends Screen {
 
         super.render(matrices, mouseX, mouseY, delta);
 
-        // Handle inputs
-        if (minecraft != null) {
-            if (pressed) {
-                if (inserted) {
-                    if (purpleHovering) {
-                        // TODO: Fare adj charge event
-                        minecraft.setScreen(null);
-                        playButtonDownSound();
-                    }
-                }
-                if (blueHovering) {
-                    minecraft.setScreen(new FareAdjScreenNoTicket(pos, this.data, this));
-                    playButtonDownSound();
-                }
+        if (minecraft != null && pressed) {
+            if (purpleHovering) {
+                playButtonDownSound();
+                MetroClientNetwork.openCardChargeMenu(pos, CardChargeMenu.MODE_FARE_ADJ_IC);
+            } else if (greenHovering) {
+                playButtonDownSound();
+                MetroClientNetwork.openCardChargeMenu(pos, CardChargeMenu.MODE_FARE_ADJ_TICKET);
+            } else if (blueHovering) {
+                playButtonDownSound();
+                minecraft.setScreen(new FareAdjScreenNoTicket(pos, this.data, this));
             }
         }
 

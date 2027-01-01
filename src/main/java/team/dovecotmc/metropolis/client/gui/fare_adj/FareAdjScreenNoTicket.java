@@ -4,7 +4,6 @@ import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.Tesselator;
 import team.dovecotmc.metropolis.Metropolis;
-import team.dovecotmc.metropolis.fare.VendorRequest;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
 import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
 import team.dovecotmc.metropolis.item.MetroItems;
@@ -226,15 +225,26 @@ public class FareAdjScreenNoTicket extends Screen {
             if (pressed) {
                 if (nextHovering) {
                     playButtonDownSound();
+                    if (hasEnteredTicketInClientInv()) {
+                        if (minecraft.player != null) {
+                            minecraft.player.displayClientMessage(
+                                    MALocalizationUtil.translatableText("info.metropolis.exit_ticket.blocked_has_entered")
+                                            .withStyle(net.minecraft.ChatFormatting.RED),
+                                    true
+                            );
+                        }
+                        minecraft.setScreen(null);
+                        return;
+                    }
 //                    client.setScreen(new FareAdjScreenPayFare(pos, data, this));
                     int price = MetroClientNetwork.maxFare;
                     minecraft.setScreen(new FareAdjPaymentScreen(
                             pos,
                             new FareAdjPaymentData(FareAdjPaymentData.EnumTicketVendorPaymentType.PAY_FARE, price, new Component[]{
                                     MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.title"),
-                                    MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.ticket_value", MALocalizationUtil.translatableText("misc.metropolis.cost", price).getString()),
+                                    MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.ticket_value", price),
                                     MALocalizationUtil.translatableText("gui.metropolis.fare_adj_payment.single_trip.amount", 1)
-                            }, VendorRequest.EXIT_TICKET, 0, 0),
+                            }, new ItemStack(MetroItems.ITEM_EXIT_TICKET)),
                             this
                     ));
                 }
@@ -288,6 +298,30 @@ public class FareAdjScreenNoTicket extends Screen {
 
     private int intoTexturePosY(double y) {
         return (int) (this.height / 2 - BG_TEXTURE_HEIGHT / 2 + y);
+    }
+
+    private boolean hasEnteredTicketInClientInv() {
+        if (minecraft == null || minecraft.player == null) return false;
+        for (ItemStack s : minecraft.player.getInventory().items) {
+            if (isEnteredStack(s)) return true;
+        }
+        for (ItemStack s : minecraft.player.getInventory().offhand) {
+            if (isEnteredStack(s)) return true;
+        }
+        return false;
+    }
+
+    private static boolean isEnteredStack(ItemStack s) {
+        if (s == null || s.isEmpty()) return false;
+        if (s.getItem() instanceof team.dovecotmc.metropolis.item.ItemTicket
+                || s.getItem() instanceof team.dovecotmc.metropolis.item.ItemCard) {
+            return team.dovecotmc.metropolis.util.MtrFareUtil.hasEntryInfo(s);
+        }
+        if (team.dovecotmc.metropolis.api.BorderApiRegistry.isInternationalTicket(s) && s.hasTag()) {
+            String st = s.getTag().getString("intl_status");
+            return "CHECKED".equalsIgnoreCase(st) || "USED_PENDING_ENTRY".equalsIgnoreCase(st);
+        }
+        return false;
     }
 
     public void playButtonDownSound() {

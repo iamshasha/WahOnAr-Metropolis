@@ -18,10 +18,6 @@ repositories {
             includeGroup "maven.modrinth"
         }
     }
-    maven {
-        name = "Architectury"
-        url = "https://maven.architectury.dev/"
-    }
 }
 
 fabricApi {
@@ -37,19 +33,11 @@ dependencies {
     // Fabric API. This is technically optional, but you probably want it anyway.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_version}"
 
-    // Minecraft Transit Railway 3. Compiled against the original so nothing EMTR-only is used by accident;
-    // the extras EMTR adds are looked up at runtime.
-    def mtr = "maven.modrinth:minecraft-transit-railway:FABRIC-1.19.4-3.2.2-hotfix-1"
-    modCompileOnly mtr
+    // Minecraft Transit Railway
+    modImplementation "maven.modrinth:minecraft-transit-railway:FABRIC-1.19.4-3.2.2-hotfix-1"
 
-    // The dev client runs on the original MTR; pass -PuseEmtr to run it on EMTR instead, with its Fabric 1.19.4 jar
-    // in libs/ or given by -Pemtr_jar=...
-    if (project.hasProperty("useEmtr")) {
-        modLocalRuntime files(project.findProperty("emtr_jar") ?: "libs/emtr-fabric-1.19.4-${project.emtr_version}.jar")
-        modLocalRuntime "dev.architectury:architectury-fabric:${project.architectury_version}"
-    } else {
-        modLocalRuntime mtr
-    }
+    // NTE
+    modImplementation "maven.modrinth:mtr-nte:0.5.1+1.19.4"
 
     // Mod menu
     modImplementation "maven.modrinth:modmenu:6.3.1"
@@ -115,10 +103,3 @@ publishing {
     }
 }
 
-// The region and cloud self check, which until now had to be run with a hand built class path.
-tasks.register('selfCheck', JavaExec) {
-    group = 'verification'
-    description = 'Runs RegionSelfCheck against the compiled mod.'
-    classpath = sourceSets.main.runtimeClasspath
-    mainClass = 'team.dovecotmc.metropolis.region.RegionSelfCheck'
-}

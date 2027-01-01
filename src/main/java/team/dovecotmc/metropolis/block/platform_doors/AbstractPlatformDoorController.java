@@ -17,113 +17,105 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
+import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.BlockHitResult;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.block.entity.BlockEntityPlatformDoorController;
+import mtr.block.BlockPlatform;
 import team.dovecotmc.metropolis.block.interfaces.IBlockPlatform;
 
-import java.util.ArrayDeque;
 import java.util.HashSet;
+import java.util.LinkedList;
 import java.util.Queue;
 import java.util.Set;
 
+@SuppressWarnings("deprecation")
 public abstract class AbstractPlatformDoorController extends HorizontalDirectionalBlock implements EntityBlock {
     public static final int MAX_DETECTION_RADIUS = 512;
-
     public static final BooleanProperty POWERED = BlockStateProperties.POWERED;
     public static final BooleanProperty ATTACHED_ON_WALL = BooleanProperty.create("attached");
 
-    public AbstractPlatformDoorController(Properties properties) {
-        super(properties);
+    public AbstractPlatformDoorController(Properties settings) {
+        super(settings);
     }
 
     @Override
-    public InteractionResult use(BlockState blockState, Level level, BlockPos blockPos, Player player, InteractionHand interactionHand, BlockHitResult blockHitResult) {
-        if (level.getBlockEntity(blockPos) instanceof BlockEntityPlatformDoorController blockEntity) {
-            if (level.getGameTime() - blockEntity.lastToggleTime <= 20) {
+    public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand, BlockHitResult hit) {
+        if (hand != InteractionHand.MAIN_HAND) return InteractionResult.PASS;
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        BlockEntity be = level.getBlockEntity(pos);
+        if (be instanceof BlockEntityPlatformDoorController ctrl) {
+            if (level.getGameTime() - ctrl.lastToggleTime <= 20L) {
                 return InteractionResult.SUCCESS;
             }
-
-            blockEntity.openState = !blockEntity.openState;
-            blockEntity.lastToggleTime = level.getGameTime();
-
-            scanPlatformDoors(level, blockPos, blockState, blockEntity.openState, blockEntity.lastToggleTime);
-
-            level.blockEntityChanged(blockPos);
+            ctrl.openState = !ctrl.openState;
+            ctrl.lastToggleTime = level.getGameTime();
+            scanPlatformDoors(level, pos, state, ctrl.openState, ctrl.lastToggleTime);
+            ctrl.setChanged();
+            level.blockEntityChanged(pos);
         }
-
         return InteractionResult.SUCCESS;
     }
 
-    private void scanPlatformDoors(Level level, BlockPos blockPos, BlockState blockState, boolean openState, long lastToggleTime) {
-        BlockPos platformPos = null;
+    private static boolean isPlatformBlock(Block block) {
+        return block instanceof IBlockPlatform || block instanceof BlockPlatform;
+    }
 
-        if (level.getBlockState(blockPos.below()).getBlock() instanceof IBlockPlatform) {
-            platformPos = blockPos.below();
-        } else if (level.getBlockState(blockPos.below().below()).getBlock() instanceof IBlockPlatform) {
-            platformPos = blockPos.below().below();
+    private void scanPlatformDoors(Level level, BlockPos pos, BlockState state, boolean open, long toggleTime) {
+        BlockPos start = null;
+        if (isPlatformBlock(level.getBlockState(pos.below()).getBlock())) {
+            start = pos.below();
+        } else if (isPlatformBlock(level.getBlockState(pos.below(2)).getBlock())) {
+            start = pos.below(2);
         } else {
-            for (Direction facing : Direction.allShuffled(level.getRandom())) {
-                if (level.getBlockState(blockPos.relative(facing).below().below()).getBlock() instanceof IBlockPlatform) {
-                    platformPos = blockPos.relative(facing).below().below();
+            for (Direction dir : Direction.Plane.HORIZONTAL) {
+                if (isPlatformBlock(level.getBlockState(pos.relative(dir).below(2)).getBlock())) {
+                    start = pos.relative(dir).below(2);
                     break;
-                } else if (level.getBlockState(blockPos.relative(facing).below()).getBlock() instanceof IBlockPlatform) {
-                    platformPos = blockPos.relative(facing).below();
+                }
+                if (isPlatformBlock(level.getBlockState(pos.relative(dir).below()).getBlock())) {
+                    start = pos.relative(dir).below();
                     break;
                 }
             }
         }
-
-        if (platformPos == null)
+        if (start == null) {
             return;
+        }
 
         Set<BlockPos> visited = new HashSet<>();
-        Queue<BlockPos> queue = new ArrayDeque<>();
+        Queue<BlockPos> queue = new LinkedList<>();
+        visited.add(start);
+        queue.add(start);
 
-        visited.add(platformPos);
-        queue.add(platformPos);
-
+        Direction[] horizontals = new Direction[]{Direction.NORTH, Direction.SOUTH, Direction.WEST, Direction.EAST};
         while (!queue.isEmpty()) {
             BlockPos current = queue.poll();
-
-            // Block proc
-            if (level.getBlockState(current.above()).getBlock() instanceof AbstractBlockPlatformDoor doorBlock) {
-                BlockPos doorPos = current.above();
-                doorBlock.setOpenState(level, doorPos, openState);
+            BlockPos above = current.above();
+            BlockState aboveState = level.getBlockState(above);
+            if (aboveState.getBlock() instanceof AbstractBlockPlatformDoor door) {
+                door.setOpenState(level, above, open);
             }
-
-            // Four connected directions
-            for (Direction direction : new Direction[] {
-                    Direction.NORTH,
-                    Direction.SOUTH,
-                    Direction.WEST,
-                    Direction.EAST
-            }) {
-                BlockPos next = current.relative(direction);
-
-                // Skip if checked
-                if (visited.contains(next))
-                    continue;
-
-                // Range check
-                int distance = Math.abs(next.getX() - platformPos.getX())
-                        + Math.abs(next.getZ() - platformPos.getZ());
-
-                if (distance > MAX_DETECTION_RADIUS)
-                    continue;
-
-                // Type check
-                if (!(level.getBlockState(next).getBlock() instanceof IBlockPlatform))
-                    continue;
-
+            for (Direction dir : horizontals) {
+                BlockPos next = current.relative(dir);
+                if (visited.contains(next)) continue;
+                int dist = Math.abs(next.getX() - start.getX()) + Math.abs(next.getZ() - start.getZ());
+                if (dist > MAX_DETECTION_RADIUS) continue;
+                if (!level.isLoaded(next)) continue;
+                if (!isPlatformBlock(level.getBlockState(next).getBlock())) continue;
                 visited.add(next);
                 queue.add(next);
             }
         }
     }
 
+    @Nullable
+    @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        return this.defaultBlockState().setValue(FACING, ctx.getHorizontalDirection().getOpposite()).setValue(POWERED, false).setValue(ATTACHED_ON_WALL, false);
+        return this.defaultBlockState()
+                .setValue(FACING, ctx.getHorizontalDirection().getOpposite())
+                .setValue(POWERED, false)
+                .setValue(ATTACHED_ON_WALL, false);
     }
 
     @Override
@@ -131,49 +123,42 @@ public abstract class AbstractPlatformDoorController extends HorizontalDirection
         builder.add(FACING, POWERED, ATTACHED_ON_WALL);
     }
 
-    @Override
-    public @Nullable <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState blockState, BlockEntityType<T> blockEntityType) {
-        return (level1, blockPos, blockState1, blockEntity) -> {
-            boolean changed = false;
-            if (
-                    (level1.hasSignal(blockPos, Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below().below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below().below().below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos, Direction.UP) ||
-                            level1.hasSignal(blockPos.below(), Direction.UP) ||
-                            level1.hasSignal(blockPos.below().below(), Direction.UP) ||
-                            level1.hasSignal(blockPos.below().below().below(), Direction.UP)) &&
-                    !blockState1.getValue(POWERED)
-            ) {
-                changed = true;
-                level.setBlockAndUpdate(blockPos, blockState1.setValue(POWERED, true));
-            } else if (
-                    !(level1.hasSignal(blockPos, Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below().below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos.below().below().below(), Direction.DOWN) ||
-                            level1.hasSignal(blockPos, Direction.UP) ||
-                            level1.hasSignal(blockPos.below(), Direction.UP) ||
-                            level1.hasSignal(blockPos.below().below(), Direction.UP) ||
-                            level1.hasSignal(blockPos.below().below().below(), Direction.UP)) &&
-                            blockState1.getValue(POWERED)
-            ) {
-                changed = true;
-                level.setBlockAndUpdate(blockPos, blockState1.setValue(POWERED, false));
+    private boolean isRedstonePowered(Level level, BlockPos pos) {
+        for (int i = 0; i <= 3; i++) {
+            BlockPos p = pos.below(i);
+            if (level.hasSignal(p, Direction.DOWN) || level.hasSignal(p, Direction.UP)) {
+                return true;
             }
+        }
+        return false;
+    }
 
-            if (changed) {
-                boolean powered = level.getBlockState(blockPos).getValue(POWERED);
-                if (level1.getGameTime() - ((BlockEntityPlatformDoorController) blockEntity).lastToggleTime > 20) {
-                    scanPlatformDoors(level1, blockPos, blockState, powered, level1.getGameTime());
-                }
+    @Nullable
+    @Override
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide()) return null;
+        return (lvl, pos, st, be) -> {
+            if (!(be instanceof BlockEntityPlatformDoorController ctrl)) return;
+            boolean hasSignal = isRedstonePowered(lvl, pos);
+            boolean wasPowered = st.getValue(POWERED);
+            if (hasSignal != wasPowered && lvl.getGameTime() - ctrl.lastToggleTime > 20L) {
+                lvl.setBlockAndUpdate(pos, st.setValue(POWERED, hasSignal));
+                ctrl.openState = hasSignal;
+                ctrl.lastToggleTime = lvl.getGameTime();
+                scanPlatformDoors(lvl, pos, st, hasSignal, ctrl.lastToggleTime);
+                ctrl.setChanged();
             }
         };
     }
 
+    @Nullable
     @Override
-    public @Nullable BlockEntity newBlockEntity(BlockPos blockPos, BlockState blockState) {
-        return new BlockEntityPlatformDoorController(blockPos, blockState);
+    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
+        return new BlockEntityPlatformDoorController(pos, state);
+    }
+
+    @Override
+    public PushReaction getPistonPushReaction(BlockState state) {
+        return PushReaction.BLOCK;
     }
 }

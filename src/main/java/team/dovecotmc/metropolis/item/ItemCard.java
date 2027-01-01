@@ -8,6 +8,7 @@ import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 import team.dovecotmc.metropolis.abstractinterface.util.MALocalizationUtil;
+import team.dovecotmc.metropolis.util.MtrFareUtil;
 
 import java.util.List;
 
@@ -48,12 +49,17 @@ public class ItemCard extends Item implements InterfaceTicket {
         if (infiniteBalance) {
             tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.infinity_balance"));
         } else {
-            tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.mtr_balance"));
-            CompoundTag nbt = stack.getTag();
-            if (nbt != null && nbt.getInt(BALANCE) > 0) {
-                // Left over from when cards held their own money; moved to the MTR balance the next time it is used.
-                tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.stored_balance", nbt.getInt(BALANCE) * ItemTicket.displayBalancePerCurrencyItem));
+            CompoundTag nbt = stack.getOrCreateTag();
+
+            String stationName = nbt.getString(ENTERED_STATION).split("\\|")[0];
+            if (nbt.contains(ENTERED_ZONE) && nbt.contains(ENTERED_STATION)) {
+                tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.ticket.entered_station", stationName));
             }
+
+            MtrFareUtil.appendTransferTooltips(nbt, tooltip);
+
+            int mtrBalance = MtrFareUtil.getDisplayMtrBalance();
+            tooltip.add(MALocalizationUtil.translatableText("tooltip.metropolis.card.mtr_balance", mtrBalance));
         }
 
         super.appendHoverText(stack, world, tooltip, context);

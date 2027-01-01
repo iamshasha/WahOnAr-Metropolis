@@ -13,47 +13,44 @@ import org.jetbrains.annotations.Nullable;
 
 public class BlockEntityPlatformDoor extends BlockEntity {
     public static final int ANIMATION_TIME = 20;
+    private BlockPos controllerPos = null;
+    private long lastToggleTime = 0L;
 
-    private @Nullable BlockPos controllerPos = null;
-    private long lastToggleTime = 0;
-
-    public BlockEntityPlatformDoor(BlockPos blockPos, BlockState blockState) {
-        super(MetroBlockEntities.PLATFORM_DOOR_BLOCK_ENTITY, blockPos, blockState);
+    public BlockEntityPlatformDoor(BlockPos pos, BlockState state) {
+        super(MetroBlockEntities.PLATFORM_DOOR_BLOCK_ENTITY, pos, state);
     }
 
-    public float getOpenValue(Level level, float f) {
-        if (controllerPos == null)
-            return 1f;
-
-        return Mth.clamp((level.getGameTime() - lastToggleTime + f) / ANIMATION_TIME, 0f, 1f);
+    public float getOpenValue(Level level, float tickDelta) {
+        if (controllerPos == null || level == null) {
+            return 1.0f;
+        }
+        return Mth.clamp(((float) (level.getGameTime() - lastToggleTime) + tickDelta) / (float) ANIMATION_TIME, 0.0f, 1.0f);
     }
 
-    public void setBindingBlock(BlockPos blockPos) {
-        controllerPos = blockPos;
+    public void setBindingBlock(BlockPos pos) {
+        this.controllerPos = pos;
     }
 
     public void setLastToggleTime(long time) {
-        lastToggleTime = time;
+        this.lastToggleTime = time;
     }
 
     @Override
-    public void load(CompoundTag compoundTag) {
-        super.load(compoundTag);
-
-        if (compoundTag.contains("controller_pos", CompoundTag.TAG_LONG))
-            controllerPos = BlockPos.of(compoundTag.getLong("controller_pos"));
-
-        lastToggleTime = compoundTag.getLong("last_toggle_time");
+    public void load(CompoundTag tag) {
+        super.load(tag);
+        if (tag.contains("controller_pos", 4)) {
+            this.controllerPos = BlockPos.of(tag.getLong("controller_pos"));
+        }
+        this.lastToggleTime = tag.getLong("last_toggle_time");
     }
 
     @Override
-    protected void saveAdditional(CompoundTag compoundTag) {
-        super.saveAdditional(compoundTag);
-
-        if (controllerPos != null)
-            compoundTag.putLong("controller_pos", controllerPos.asLong());
-
-        compoundTag.putLong("last_toggle_time", lastToggleTime);
+    protected void saveAdditional(CompoundTag tag) {
+        super.saveAdditional(tag);
+        if (this.controllerPos != null) {
+            tag.putLong("controller_pos", this.controllerPos.asLong());
+        }
+        tag.putLong("last_toggle_time", this.lastToggleTime);
     }
 
     @Nullable

@@ -21,8 +21,13 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
     public static final String TICKET_ANIMATION_START = "ticket_animation_start_time";
     /** Which region lies beyond this gate; set with the region tool, empty until then. */
     public static final String REGION = "metro_region";
+    public static final String EXIT_ANIM_TICKET_KIND = "exit_anim_ticket_kind";
     public long ticketAnimationStartTime;
     public String region = "";
+    /** Visual-only flag for EXIT insert animation (0=none, 1=single-trip, 2=exit-ticket); never stored as real item. */
+    public int exitAnimTicketKind = 0;
+    /** Client-side monotonic timestamp (ms) when a new EXIT insert animation was received. */
+    public transient long clientExitAnimStartMs = 0L;
 
     private final NonNullList<ItemStack> items = NonNullList.withSize(1, ItemStack.EMPTY);
 
@@ -45,8 +50,16 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
     @Override
     public void load(CompoundTag nbt) {
         super.load(nbt);
+        long prevStart = this.ticketAnimationStartTime;
         this.ticketAnimationStartTime = nbt.getLong(TICKET_ANIMATION_START);
         this.region = nbt.getString(REGION);
+        this.exitAnimTicketKind = nbt.getInt(EXIT_ANIM_TICKET_KIND);
+        // Only trigger exit insert animation on live client updates (not initial chunk load / old saves)
+        if (this.exitAnimTicketKind != 0 && this.ticketAnimationStartTime != prevStart
+                && this.level != null && this.level.isClientSide()
+                && Math.abs(this.level.getGameTime() - this.ticketAnimationStartTime) < 40L) {
+            this.clientExitAnimStartMs = System.currentTimeMillis();
+        }
         ContainerHelper.loadAllItems(nbt, items);
     }
 
@@ -55,6 +68,7 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
         super.saveAdditional(nbt);
         nbt.putLong(TICKET_ANIMATION_START, this.ticketAnimationStartTime);
         nbt.putString(REGION, this.region);
+        nbt.putInt(EXIT_ANIM_TICKET_KIND, this.exitAnimTicketKind);
         ContainerHelper.saveAllItems(nbt, items);
     }
 
@@ -71,7 +85,8 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
     public enum EnumTurnstileType {
         ENTER(0),
         EXIT(1),
-        DIRECT_DEBIT(2);
+        DIRECT_DEBIT(2),
+        TRANSFER(3);
 
         public final int index;
 
@@ -84,6 +99,7 @@ public class BlockEntityTurnstile extends BlockEntity implements BlockTurnstileI
                 case 0 -> ENTER;
                 case 1 -> EXIT;
                 case 2 -> DIRECT_DEBIT;
+                case 3 -> TRANSFER;
                 default -> null;
             };
         }

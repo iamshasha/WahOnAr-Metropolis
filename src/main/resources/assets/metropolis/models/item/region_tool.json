@@ -1,6 +1,0 @@
-{
-  "parent": "metropolis:item/ticket",
-  "textures": {
-    "layer0": "metropolis:item/region_tool"
-  }
-}

@@ -26,7 +26,8 @@ public class BlockPSDSmallFenceSemiAuto extends BlockHorizontalFacing implements
 
     @Override
     public boolean canSurvive(BlockState state, LevelReader world, BlockPos pos) {
-        return state.isRedstoneConductor(world, pos.below()) || world.getBlockState(pos.below()).getBlock() instanceof IBlockPlatform || world.getBlockState(pos.below()).getBlock() instanceof BlockPlatform;
+        BlockState below = world.getBlockState(pos.below());
+        return below.isRedstoneConductor(world, pos.below()) || below.getMaterial().isSolid() || below.getBlock() instanceof IBlockPlatform || below.getBlock() instanceof BlockPlatform;
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {

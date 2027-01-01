@@ -10,25 +10,26 @@ import net.fabricmc.fabric.api.client.screenhandler.v1.ScreenRegistry;
 import net.fabricmc.fabric.api.resource.ResourceManagerHelper;
 import net.fabricmc.fabric.api.resource.SimpleSynchronousResourceReloadListener;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.level.block.Block;
-import team.dovecotmc.metropolis.client.network.MetroClientNetworking;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 import team.dovecotmc.metropolis.Metropolis;
+import team.dovecotmc.metropolis.block.BlockTrainStopSign;
 import team.dovecotmc.metropolis.block.MetroBlocks;
+import team.dovecotmc.metropolis.client.gui.train_stop_sign.TrainStopSignScreen;
 import team.dovecotmc.metropolis.block.entity.MetroBlockEntities;
 import team.dovecotmc.metropolis.client.block.entity.*;
 import team.dovecotmc.metropolis.client.block.model.provider.MetroModelProvicer;
 import team.dovecotmc.metropolis.client.config.MetroClientConfig;
 import team.dovecotmc.metropolis.client.entity.EntitySittableRenderer;
+import team.dovecotmc.metropolis.client.gui.CardChargeScreen;
 import team.dovecotmc.metropolis.client.gui.MetroBlockPlaceHud;
-import team.dovecotmc.metropolis.client.gui.cloud.CloudHotkey;
-import team.dovecotmc.metropolis.client.gui.cloud.CloudScreen;
-import team.dovecotmc.metropolis.cloud.MetroMenus;
 import team.dovecotmc.metropolis.client.network.MetroClientNetwork;
+import team.dovecotmc.metropolis.menu.MetroMenus;
 import team.dovecotmc.metropolis.entity.MetroEntities;
+import team.dovecotmc.metropolis.util.MtrFareUtil;
 
 /**
  * @author Arrokoth
@@ -42,34 +43,36 @@ public class MetropolisClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // Some nte stuff maybe?
         if (FabricLoader.getInstance().isModLoaded("mtrsteamloco")) {
             Metropolis.LOGGER.info("MTR-NTE detected!");
-            // ??
         }
         if (FabricLoader.getInstance().isModLoaded("modmenu")) {
             Metropolis.LOGGER.info("Mod menu detected!");
         }
 
         MetroClientNetwork.registerAll();
-        MetroClientNetworking.initialize();
-        ScreenRegistry.register(MetroMenus.CLOUD_MENU, CloudScreen::new);
-        CloudHotkey.register();
+        MtrFareUtil.clientBalanceSupplier = () -> {
+            Minecraft mc = Minecraft.getInstance();
+            return MtrFareUtil.getPlayerMtrBalance(mc.level, mc.player);
+        };
+        ScreenRegistry.register(MetroMenus.CARD_CHARGE_MENU, CardChargeScreen::new);
 
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_EM10, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_EV23, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_FARE_ADJ_EV23_YELLOW, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_AIR_FERRY, RenderType.cutout());
+        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_CABLE_CAR, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_PANEL, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TICKET_VENDOR_TOP, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_SECURITY_INSPECTION_MACHINE, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRAIN_STOP_SIGN, RenderType.cutout());
-        BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRAIN_SPEED_LIMIT_SIGN, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_TRACKSIDE_SIGN_PILLAR, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_BLIND_PATH, RenderType.cutout());
         BlockRenderLayerMap.INSTANCE.putBlock(MetroBlocks.BLOCK_PLATFORM_DOOR_CONTROLLER_PILLAR, RenderType.cutout());
-        for (Block block : MetroBlocks.BLOCK_PLATFORM_FENCE_HALF_HEIGHT_MAP.values()) {
-            BlockRenderLayerMap.INSTANCE.putBlock(block, RenderType.cutout());
-        }
+        MetroBlocks.BLOCK_PLATFORM_DOOR_HALF_HEIGHT_MAP.values().forEach(b -> BlockRenderLayerMap.INSTANCE.putBlock(b, RenderType.cutout()));
+        MetroBlocks.BLOCK_PLATFORM_DOOR_HALF_HEIGHT_GLASS_MAP.values().forEach(b -> BlockRenderLayerMap.INSTANCE.putBlock(b, RenderType.translucent()));
+        MetroBlocks.BLOCK_PLATFORM_FENCE_HALF_HEIGHT_MAP.values().forEach(b -> BlockRenderLayerMap.INSTANCE.putBlock(b, RenderType.translucent()));
+        BlockTrainStopSign.clientScreenOpener = (index, pos) -> Minecraft.getInstance().setScreen(new TrainStopSignScreen(index, pos));
 
         ModelLoadingRegistry.INSTANCE.registerResourceProvider(rm -> new MetroModelProvicer());
 

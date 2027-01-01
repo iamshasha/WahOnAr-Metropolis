@@ -18,25 +18,17 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import team.dovecotmc.metropolis.block.interfaces.IBlockPlatform;
 import team.dovecotmc.metropolis.util.MetroBlockUtil;
 
-import java.util.Objects;
-
-/**
- * @author Arrokoth
- * @project Metropolis
- * @copyright Copyright © 2024 Arrokoth All Rights Reserved.
- */
 public class BlockMetroPlatform extends HorizontalDirectionalBlock implements IBlockPlatform {
     public static final EnumProperty<EnumPlatformType> TYPE = EnumProperty.create("type", EnumPlatformType.class);
-
     public final PlatformShape platformShape;
 
     public BlockMetroPlatform(Properties settings) {
         this(settings, PlatformShape.NORMAL);
     }
 
-    public BlockMetroPlatform(Properties settings, PlatformShape shape) {
+    public BlockMetroPlatform(Properties settings, PlatformShape platformShape) {
         super(settings.noOcclusion());
-        this.platformShape = shape;
+        this.platformShape = platformShape;
     }
 
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
@@ -57,167 +49,65 @@ public class BlockMetroPlatform extends HorizontalDirectionalBlock implements IB
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter world, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING);
-        if (Objects.requireNonNull(platformShape) == PlatformShape.SLIM) {
-            if (state.getValue(TYPE).equals(EnumPlatformType.INNER_CORNER_LEFT)) {
+        EnumPlatformType type = state.getValue(TYPE);
+        if (this.platformShape == PlatformShape.SLIM) {
+            if (type.equals(EnumPlatformType.INNER_CORNER_LEFT)) {
                 return Shapes.or(
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 0, 0,
-                                16, 16, 8,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 0, 0,
-                                16, 16, 8,
-                                facing.getClockWise()
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 13, 0,
-                                16, 16, 12,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 13, 0,
-                                16, 16, 12,
-                                facing.getClockWise()
-                        )
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 8, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 8, facing.getClockWise()),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 12, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 12, facing.getClockWise())
                 );
-            } else if (state.getValue(TYPE).equals(EnumPlatformType.INNER_CORNER_RIGHT)) {
+            } else if (type.equals(EnumPlatformType.INNER_CORNER_RIGHT)) {
                 return Shapes.or(
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 0, 0,
-                                16, 16, 8,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 0, 0,
-                                16, 16, 8,
-                                facing.getCounterClockWise()
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 13, 0,
-                                16, 16, 12,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 13, 0,
-                                16, 16, 12,
-                                facing.getCounterClockWise()
-                        )
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 8, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 8, facing.getCounterClockWise()),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 12, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 12, facing.getCounterClockWise())
                 );
-            } else if (state.getValue(TYPE).equals(EnumPlatformType.OUTER_CORNER_LEFT)) {
+            } else if (type.equals(EnumPlatformType.OUTER_CORNER_LEFT)) {
                 return Shapes.or(
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                8, 0, 0,
-                                16, 16, 8,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                4, 13, 0,
-                                16, 16, 12,
-                                facing
-                        )
+                        MetroBlockUtil.getVoxelShapeByDirection(8, 0, 0, 16, 16, 8, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(4, 13, 0, 16, 16, 12, facing)
                 );
-            } else if (state.getValue(TYPE).equals(EnumPlatformType.OUTER_CORNER_RIGHT)) {
+            } else if (type.equals(EnumPlatformType.OUTER_CORNER_RIGHT)) {
                 return Shapes.or(
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 0, 0,
-                                8, 16, 8,
-                                facing
-                        ),
-                        MetroBlockUtil.getVoxelShapeByDirection(
-                                0, 13, 0,
-                                12, 16, 12,
-                                facing
-                        )
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 8, 16, 8, facing),
+                        MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 12, 16, 12, facing)
                 );
             }
             return Shapes.or(
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            16, 16, 8,
-                            facing
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 13, 0,
-                            16, 16, 12,
-                            facing
-                    )
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 8, facing),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 12, facing)
             );
         }
-        if (state.getValue(TYPE).equals(EnumPlatformType.INNER_CORNER_LEFT)) {
+
+        if (type.equals(EnumPlatformType.INNER_CORNER_LEFT)) {
             return Shapes.or(
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            16, 16, 8,
-                            facing
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            16, 16, 8,
-                            facing.getClockWise()
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 13, 0,
-                            16, 16, 16,
-                            facing
-                    )
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 10, facing),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 10, facing.getClockWise()),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 16, facing)
             );
-        } else if (state.getValue(TYPE).equals(EnumPlatformType.INNER_CORNER_RIGHT)) {
+        } else if (type.equals(EnumPlatformType.INNER_CORNER_RIGHT)) {
             return Shapes.or(
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            16, 16, 8,
-                            facing
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            16, 16, 8,
-                            facing.getCounterClockWise()
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 13, 0,
-                            16, 16, 16,
-                            facing
-                    )
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 10, facing),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 10, facing.getCounterClockWise()),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 16, facing)
             );
-        } else if (state.getValue(TYPE).equals(EnumPlatformType.OUTER_CORNER_LEFT)) {
+        } else if (type.equals(EnumPlatformType.OUTER_CORNER_LEFT)) {
             return Shapes.or(
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            6, 0, 0,
-                            16, 16, 10,
-                            facing
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 13, 0,
-                            16, 16, 16,
-                            facing
-                    )
+                    MetroBlockUtil.getVoxelShapeByDirection(6, 0, 0, 16, 16, 10, facing),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 16, facing)
             );
-        } else if (state.getValue(TYPE).equals(EnumPlatformType.OUTER_CORNER_RIGHT)) {
+        } else if (type.equals(EnumPlatformType.OUTER_CORNER_RIGHT)) {
             return Shapes.or(
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 0, 0,
-                            10, 16, 10,
-                            facing
-                    ),
-                    MetroBlockUtil.getVoxelShapeByDirection(
-                            0, 13, 0,
-                            16, 16, 16,
-                            facing
-                    )
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 10, 16, 10, facing),
+                    MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 16, facing)
             );
         }
         return Shapes.or(
-                MetroBlockUtil.getVoxelShapeByDirection(
-                        0, 0, 0,
-                        16, 16, 10,
-                        facing
-                ),
-                MetroBlockUtil.getVoxelShapeByDirection(
-                        0, 13, 0,
-                        16, 16, 16,
-                        facing
-                )
+                MetroBlockUtil.getVoxelShapeByDirection(0, 0, 0, 16, 16, 10, facing),
+                MetroBlockUtil.getVoxelShapeByDirection(0, 13, 0, 16, 16, 16, facing)
         );
     }
 
@@ -240,15 +130,14 @@ public class BlockMetroPlatform extends HorizontalDirectionalBlock implements IB
             return last.setValue(TYPE, EnumPlatformType.INNER_CORNER_LEFT);
         } else if (front.getBlock() instanceof BlockMetroPlatform && front.getValue(FACING).equals(facing.getCounterClockWise())) {
             return last.setValue(TYPE, EnumPlatformType.INNER_CORNER_RIGHT);
-        } else if (left.getBlock() instanceof BlockMetroPlatform && left.getValue(FACING).equals(facing) &&
-                !(right.getBlock() instanceof BlockMetroPlatform)) {
-            return last.setValue(TYPE, EnumPlatformType.NORMAL);
-        } else if (!(left.getBlock() instanceof BlockMetroPlatform) &&
-                right.getBlock() instanceof BlockMetroPlatform && right.getValue(FACING).equals(facing)) {
-            return last.setValue(TYPE, EnumPlatformType.NORMAL);
         } else {
             return last.setValue(TYPE, EnumPlatformType.NORMAL);
         }
+    }
+
+    public enum PlatformShape {
+        NORMAL,
+        SLIM
     }
 
     public enum EnumPlatformType implements StringRepresentable {
@@ -264,19 +153,10 @@ public class BlockMetroPlatform extends HorizontalDirectionalBlock implements IB
         }
     }
 
-    /**
-     * Drops the faces an identical neighbour hides. These blocks are {@code noOcclusion}, so vanilla
-     * culls nothing against them and a long run of them draws every buried inner face.
-     */
     @SuppressWarnings("deprecation")
     @Override
     public boolean skipRendering(BlockState state, BlockState adjacentState, Direction direction) {
         return MetroBlockUtil.isHiddenByIdenticalNeighbour(state, adjacentState, direction)
                 || super.skipRendering(state, adjacentState, direction);
-    }
-
-    public enum PlatformShape {
-        NORMAL,
-        SLIM
     }
 }
