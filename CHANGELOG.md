@@ -2,6 +2,27 @@
 
 The Wah On Ar build of Metropolis, from the version this server started on. Sizes and checksums are the files `map.json` actually serves.
 
+## 20.3.0
+
+### Added
+
+- **Optional Border hooks (`BorderApiRegistry`).** With no WahOnAr-Border installed every hook stays inert and vendors, turnstiles and fare adjustment machines behave as they did, money symbol `$`. With Border loaded: `RegionResolver` (region, home country and money symbol for a position), `InternationalTicketFilter` (vanilla MTR/EMTR gates and the local, IC and transfer turnstiles never accept an international ticket — tapping one is refused and points at the international gates), `TurnstileTapHook` (the add-on can join the tap flow), `checkedIntlTicketChecker` (a checked-in international ticket cannot be mistaken for an unchecked one), and `hiddenVendorRouteChecker` / `hiddenVendorStationChecker` (the add-on hides specific routes and stations per region or station, and a purely domestic vendor hides non-local stations, foreign-only routes and the station it stands in).
+- **Airplane, ferry and cable-car ticket vendors.** The airplane and ferry vendors filter local `TransportMode.AIRPLANE` / `BOAT` routes at a single fare (no cabin or ticket class), keeping the `mtr_balance` debit and the inventory-full protection (`info.metropolis.inventory_full`). The cable-car vendor filters `TransportMode.CABLE_CAR` routes and sells a single, a return (`remaining_rides = 2`, collected on the way back) and a same-day unlimited tourist pass that expires the next day.
+- **Live departures.** `EmtrApi.server(level)` supplies platform, gate and berth names and the next-departure countdown; on a plain MTR 3 environment it hides itself.
+
+### Fixed
+
+- **Fare adjustment could be walked around.** `FareAdjPaymentScreen` / `FareAdjScreenNoTicket` and `MtrFareUtil` now verify the actual debit and keep the balance in sync, and with the add-on loaded a plain ticket cannot be fare-adjusted out of another home country — the player is sent to a border service point instead.
+- **The security door names what it caught.** It still runs the single ungraded `dangerItems` list; the alarm now says which item triggered it.
+
+### Changed
+
+- **Turnstile colours and the open mode.** The local family keeps its own colours — normal (blue), IC-only (pink-purple) and transfer (yellow) — none of them used by the Border add-on's international gates, and a turnstile can now sit in an always-open mode showing only the green arrow while still judging passage.
+- **Old IC cards hand their balance over.** A pre-20.2.1 card carrying its own NBT `balance` moves that balance into the player's `mtr_balance` on first use and zeroes itself, so it cannot be claimed twice.
+- **Creative inventory grouping and vendor sync.** Turnstiles, vendors/fare machines and 0.7.3 station blocks are grouped separately in the creative inventory, and `TicketVendorScreen2`, `TicketVendorScreenBuyIC`, `CardChargeScreen` and both sides of `MetroServerNetwork` / `MetroClientNetwork` run one sync flow, closing the debit-versus-display gap. The 20.2.2–20.2.5 builds in between were EMTR 3.3.1 adaptation and the preparation for splitting the border systems out; 20.3.0 v10 is the build this entry describes, and the full WahOnAr record shared with WahOnAr-Border 1.1.0 is in [`wahonar_metropolis_20.3.0_changelog.md`](wahonar_metropolis_20.3.0_changelog.md).
+
+`Metropolis_20.3.0-v10.jar` · 829,452 B · `sha256 95da48a3a326cbe7b6f1e1a773f4aaac750fc34f69eafec75d86c09de356dd6c`
+
 ## 20.2.1
 
 ### Fixed
